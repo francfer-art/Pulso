@@ -97,6 +97,21 @@ Defined in `assets.toml` (editable). Initial tentative list:
   - If one asset fails, **the whole run does not fail**: that asset is marked as "stale data" on the site.
   - Validate the data: no duplicate dates, sorted, prices > 0; warn (log) about daily jumps above 25% as possible errors.
 - To compare assets (correlations), align series on **common dates**, since each market has different holidays.
+- **Yahoo Finance notes** (checked Nov 2026):
+  - Endpoint: `https://query1.finance.yahoo.com/v8/finance/chart/<ticker>?interval=1d&period1=..&period2=..`
+    (`period2` exclusive). Undocumented, no key, intended for personal low-volume use; Yahoo publishes no
+    terms that authorize it and may block or change it at any time. Without a `User-Agent` it answers 429.
+  - All 9 tickers verified. Daily bars are stamped at local midnight/session open but converted with
+    *today's* UTC offset, so bars from the other DST season appear at 23:00 the previous day: add 2 h
+    before taking the date (`DST_SAFETY_SHIFT_SECONDS`).
+  - Raw closes (not adjusted): ETF returns (TLT) exclude dividends. Adjusted closes rescale the whole
+    history after each dividend, which would break incremental merges.
+  - Bitcoin's bar for the current UTC day is provisional; the 10-day re-download overlap fixes it next run.
+- **Alternative provider with a key** (not implemented): Alpha Vantage free tier is 25 requests/day and
+  ~100 recent points per call, with no index symbols (would need ETF proxies such as SPY/QQQ). Enough for
+  daily increments after a Yahoo backfill. To add it: implement `PriceSource`, read the key from an
+  environment variable filled from a GitHub secret (never in the repo), and select the source in `main`.
+- `data/status.json` records the outcome of the last update per asset; the site flags failed assets as stale.
 - Also store a daily summary in `data/snapshots/YYYY-MM-DD.json` with the day's metrics, to be used in the future to show their evolution.
 
 ## Metrics
@@ -112,16 +127,21 @@ Exact definitions (also document them on the Methodology page). Let `P_t` be the
 - **Daily log return**: `r_t = ln(P_t / P_{t-1})`.
 - **Realized volatility** over 20 and 60 sessions, annualized: `sample_std_dev(r) * sqrt(days_per_year)`.
 - **Volatility percentile**: where today's 20-session volatility sits within its own history (last 10 years or whatever is available).
+  Percentile rank = share of observations ≤ today's value, 0-100. Not reported with fewer than 252 observations.
 - **Simple moving averages** of 50 and 200 sessions; price above or below each; slope of the 200-day average (change over 20 sessions).
 - **Trend** (transparent rules): *uptrend* if price is above the 200-day average and the average is rising;
   *downtrend* if price is below it and the average is falling; *sideways* otherwise.
 - **Drawdown**: `P_t / max(P_0..P_t) - 1` (always ≤ 0). Compute the current drawdown, the maximum historical drawdown and the days since the last high.
-- **Unusual move**: `z = r_t / σ_daily`, where `σ_daily` is the standard deviation of the last year's returns.
+- **Unusual move**: `z = r_t / σ_daily`, where `σ_daily` is the standard deviation of the last year's returns
+  (`days_per_year` returns *before* today, so today's move does not dampen its own score).
   Flagged as unusual if `|z| ≥ 2` ("a 2.3-sigma move").
 - **Pearson correlation** of daily returns over 60 sessions for each pair of assets, and its change versus one year ago.
 - **Global regime** (documented rules, no "black box"), combining:
   share of risk assets above their 200-day average, median volatility percentile and the VIX percentile.
   Result: **Calm / Normal / Tense / Stressed**, together with the values that led to that conclusion.
+  Exact rules (constants in `regime.rs`): risk assets = indices + crypto. Breadth ≥70% → 0 pts, ≥50% → 1,
+  ≥30% → 2, else 3. Percentiles (median vol, VIX) <50 → 0, <75 → 1, <90 → 2, else 3. Score = mean of the
+  available signals (≥ 2 needed): <0.75 Calm, <1.5 Normal, <2.25 Tense, else Stressed.
 
 All metrics are **pure functions** over `&[f64]` (or a dated series) in a `metrics` module,
 with no network or file access, so they can be tested and reused in the future strategy lab.
@@ -162,7 +182,10 @@ src/
     source.rs    # PriceSource trait
     yahoo.rs     # Yahoo implementation
   metrics.rs     # pure metric functions (+ tests)
+  analysis.rs    # all metrics of one asset (AssetMetrics), from config + series
+  update.rs      # `update` command: incremental download, data/status.json
   regime.rs      # global regime rules
+  snapshot.rs    # data/snapshots/YYYY-MM-DD.json (written by build; previous regime)
   summary.rs     # text generation (+ forbidden-words test)
   charts.rs      # SVG generation
   site.rs        # page rendering with askama → public/
@@ -175,7 +198,8 @@ data/prices/     # CSV history (versioned)
 data/snapshots/  # daily JSON summary (versioned)
 tests/fixtures/  # small, fixed test CSVs
 docs/devlog/     # development log for LinkedIn
-.github/workflows/deploy.yml  # build + deploy to Pages (daily schedule added in Phase 7)
+.github/workflows/deploy.yml  # daily update + build + deploy to Pages
+.github/workflows/ci.yml      # fmt, clippy, tests on every push/PR
 ```
 
 ### CLI
@@ -192,8 +216,9 @@ When in doubt, ask before adding a dependency.
 
 ## Automation (GitHub Actions + Pages)
 
-- Workflow `.github/workflows/deploy.yml` (created in Phase 0: deploys on every push to `main` and on demand;
-  Phase 7 adds the daily schedule and the data update/commit steps):
+- Workflow `.github/workflows/deploy.yml` (see `docs/deploy.md`): scheduled/manual runs do `pulso run`, commit
+  `data/` and deploy; pushes to `main` only do `pulso build` (no network) and deploy. `SITE_URL` repo variable
+  sets the public URL; optional Cloudflare cache purge if the `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ZONE_ID` secrets exist:
   - Triggered by `schedule` Monday to Friday after the US close (e.g. `30 22 * * 1-5` in UTC) and by `workflow_dispatch` to run it manually.
   - Steps: checkout, Rust toolchain with cache, `cargo run --release -- run`, commit `data/` if it changed, deploy `public/` with `actions/upload-pages-artifact` + `actions/deploy-pages`.
   - Minimum required permissions (`contents: write`, `pages: write`, `id-token: write`).
@@ -213,7 +238,8 @@ When in doubt, ask before adding a dependency.
 - `cargo fmt` and `cargo clippy -- -D warnings` clean before a step is considered done.
 - **Unit tests for every metric** with hand-computed examples (series of 5-10 values), including edge cases.
 - Basic properties: drawdown is ≤ 0, volatility is ≥ 0, correlation is in [-1, 1] and an asset's correlation with itself is 1.
-- **Snapshot test** of the text summary and the regime from `tests/fixtures/`.
+- **Snapshot test** of the text summary and the regime from `tests/fixtures/market/` (seeded synthetic market).
+  After a deliberate change: `PULSO_UPDATE_SNAPSHOTS=1 cargo test`, then review the diff.
 - **Tests never use the network.**
 - No `unwrap()`/`expect()` outside tests, except for impossible invariants with a comment. **No `unsafe`.**
 - One commit per logical step, with clear messages. (For now the author makes the commits.)
@@ -226,15 +252,15 @@ Tick each box when the phase is complete (`[x]`). Every phase must end with some
       Also: a "work in progress" placeholder page deployed to GitHub Pages on every push, to validate the deploy early.
 - [x] **Phase 1 – Local data and first metrics**: `Series` type, CSV reading (with a fixture), returns by period.
       Output: a table in the terminal.
-- [ ] **Phase 2 – Download**: `PriceSource` trait, Yahoo implementation, incremental download, validation, `assets.toml`.
+- [x] **Phase 2 – Download**: `PriceSource` trait, Yahoo implementation, incremental download, validation, `assets.toml`.
       Output: real `data/prices/*.csv` files.
-- [ ] **Phase 3 – Full metrics**: volatility, percentiles, moving averages, trend, drawdown and unusual moves, with all their tests.
-- [ ] **Phase 4 – Minimal static site**: home page with the table, per-asset pages, methodology, disclaimer and CSS.
+- [x] **Phase 3 – Full metrics**: volatility, percentiles, moving averages, trend, drawdown and unusual moves, with all their tests.
+- [x] **Phase 4 – Minimal static site**: home page with the table, per-asset pages, methodology, disclaimer and CSS.
       Output: a `public/index.html` that can be opened locally.
-- [ ] **Phase 5 – SVG charts**: sparklines, price with moving averages, and drawdown.
-- [ ] **Phase 6 – Correlations, regime and text summary**, with the forbidden-words test.
+- [x] **Phase 5 – SVG charts**: sparklines, price with moving averages, and drawdown.
+- [x] **Phase 6 – Correlations, regime and text summary**, with the forbidden-words test.
 - [ ] **Phase 7 – Automation**: CI, daily workflow, GitHub Pages behind Cloudflare (custom domain) and daily snapshots. **Milestone: the site is online and updates itself.**
-- [ ] **Phase 8 – Polish**: dark mode, mobile, Open Graph, performance, README with screenshots.
+- [x] **Phase 8 – Polish**: dark mode, mobile, Open Graph, performance, README with screenshots.
 
 Future phase (do not start unless the author asks): **strategy lab** (backtests with costs and Monte Carlo/bootstrap).
 
@@ -250,16 +276,17 @@ When closing each phase, create `docs/devlog/NN-phase-name.md` (in English) with
 
 ## Current status
 
-**Phase 1 complete** (Nov 29, 2026). Next: Phase 2 (download), pending the author's confirmation.
+**Phases 0-6 and 8 complete; Phase 7 written but not verified online yet** (Nov 29, 2026). The author asked to
+go through all remaining phases without stopping; commits are made by the author.
 
-- `data`: `Series` (private fields, equal-length invariant), `read_csv`, `list_csv_files`, `DataError` enum
-  with `Display`/`Error`/`From<csv::Error>`. Full validation (sorted, no duplicates, > 0, 25% jumps) is Phase 2.
-- `metrics`: `simple_return`, `return_over_sessions`, `return_since`, `period_returns` (calendar-based periods).
-- `format`: `format_number`, `format_signed_percent`, `format_date` (English style), `NOT_AVAILABLE`.
-- `report`: plain-text returns table.
-- `main`: temporary CLI. `cargo run [dir]` prints the returns table for every CSV in `dir`
-  (default `tests/fixtures/`), skipping unreadable files with a warning, then writes the placeholder page.
-  Phase 2 replaces this with clap subcommands and `data/prices/`.
-- Dependencies: `csv`, `chrono`, `anyhow`. 40 tests.
-- Deploy: placeholder page live at https://francfer-art.github.io/Pulso/ (Phase 0).
-- Not set up yet: custom domain + Cloudflare (Phase 7), CI workflow for fmt/clippy/test (Phase 7).
+- CLI (clap): `pulso update | build | run`, options `--assets`, `--data`, `--out`, `--base-url`.
+- `update`: incremental Yahoo download (retries/backoff, validation, atomic writes), `data/status.json`.
+- `build`: metrics → regime → summary (refuses to publish forbidden words) → correlations →
+  `data/snapshots/<date>.json` → site in `public/` (home, methodology, 9 asset pages, 404, sitemap, robots,
+  OG image). Prints returns/risk tables and the summary in the terminal.
+- Tests: 129, all offline. fmt/clippy clean.
+- Phase 7 pending verification: first push must show green CI and a green "Deploy site"; then run the
+  workflow by hand (Actions → Deploy site → Run workflow) to check the update + data commit path.
+- Cloudflare: documented in `docs/deploy.md`; needs a custom domain (author's decision), then the `SITE_URL`
+  variable and optional `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ZONE_ID` secrets.
+- Not started (by design): the strategy lab.

@@ -1,0 +1,18 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "symbol": "^GSPC",
+          "gmtoffset": -18000
+        },
+        "indicators": {
+          "quote": [
+            {}
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

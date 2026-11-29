@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+    <section class="intro">
+      <h1>Market thermometer</h1>
+      <p class="lead">How calm or stressed markets look today, measured with simple, documented rules. Closing prices as of {{ as_of }}.</p>
+    </section>
+
+    <section class="overview" aria-label="Market overview">
+      <div class="regime-card">
+        <h2>Market regime</h2>
+        <p class="regime-name regime-{{ regime_slug }}">{{ regime_label }}</p>
+        {{ gauge|safe }}
+        <dl>
+{% for signal in signals %}          <dt>{{ signal.label }}</dt>
+          <dd>{{ signal.value }}{% if !signal.points.is_empty() %} <span class="pts">· {{ signal.points }}</span>{% endif %}</dd>
+{% endfor %}        </dl>
+        <p class="note"><a href="methodology.html#regime-title">How the regime is computed</a></p>
+      </div>
+      <div class="summary">
+        <h2>Today in brief</h2>
+{% for sentence in summary %}        <p>{{ sentence }}</p>
+{% endfor %}      </div>
+    </section>
+
+    <section aria-labelledby="assets-title">
+      <h2 id="assets-title">Assets</h2>
+      <div class="table-scroll" role="region" aria-labelledby="assets-title" tabindex="0">
+        <table class="assets">
+          <thead>
+            <tr>
+              <th scope="col">Asset</th>
+              <th scope="col" class="num">Last</th>
+              <th scope="col" class="num">1D</th>
+              <th scope="col" class="num">1W</th>
+              <th scope="col" class="num">1M</th>
+              <th scope="col" class="num">YTD</th>
+              <th scope="col" class="num">1Y</th>
+              <th scope="col">3 months</th>
+              <th scope="col">Trend</th>
+              <th scope="col" class="num"><abbr title="Annualized volatility over 20 sessions">Vol 20d</abbr></th>
+              <th scope="col" class="num"><abbr title="Percentile of today's 20-session volatility within the last 10 years (for the VIX: of its level)">Pctl</abbr></th>
+              <th scope="col" class="num"><abbr title="Distance from the all-time high">Drawdown</abbr></th>
+            </tr>
+          </thead>
+          <tbody>
+{% for row in rows %}
+            <tr>
+              <th scope="row">
+                <a href="{{ row.href }}">{{ row.name }}</a>
+{% if row.stale %}                <span class="badge badge-warn" title="The last update of this asset failed: its data may be out of date">Stale data</span>
+{% endif %}{% if !row.unusual.is_empty() %}                <span class="badge" title="Today's move compared with the typical daily move of the last year">{{ row.unusual }}</span>
+{% endif %}                <span class="sub">{{ row.date }}</span>
+              </th>
+              <td class="num">{{ row.close }}</td>
+{% for cell in row.returns %}              <td class="num {{ cell.class }}">{{ cell.text }}</td>
+{% endfor %}              <td class="spark">{{ row.spark|safe }}</td>
+              <td>{{ row.trend }}</td>
+              <td class="num">{{ row.vol }}</td>
+              <td class="num">{{ row.percentile }}</td>
+              <td class="num {{ row.drawdown.class }}">{{ row.drawdown.text }}</td>
+            </tr>
+{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Returns are simple price returns (dividends not included). The VIX is a level, so only its value and percentile are shown. <a href="methodology.html">How each number is computed</a>.</p>
+    </section>
+
+{% if !heatmap.is_empty() %}    <section aria-labelledby="corr-title">
+      <h2 id="corr-title">Correlations</h2>
+      <p class="note">How similarly assets moved: the Pearson correlation of daily returns over the last {{ correlation_window }} sessions both assets traded. 1 means they moved together, −1 in opposite directions, 0 no linear relation. {{ correlation_note }}</p>
+      <figure class="chart chart-heatmap">{{ heatmap|safe }}</figure>
+      <details class="data-table">
+        <summary>Show as a table</summary>
+        <div class="table-scroll" role="region" aria-label="Correlation table" tabindex="0">
+          <table>
+            <thead><tr><th scope="col"></th>{% for label in correlation_labels %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+            <tbody>
+{% for row in correlation_rows %}              <tr><th scope="row">{{ row.label }}</th>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+{% endif %}
+{% endblock %}

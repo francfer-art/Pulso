@@ -1,17 +1,9 @@
-//! Plain-text terminal report: a table of returns per asset.
+//! Plain-text terminal report: tables of returns and risk metrics per asset.
 
-use chrono::NaiveDate;
-
-use crate::format::{NOT_AVAILABLE, format_date, format_number, format_signed_percent};
-use crate::metrics::PeriodReturns;
-
-/// One row of the returns table.
-pub struct AssetReturns {
-    pub id: String,
-    pub last_date: Option<NaiveDate>,
-    pub last_close: Option<f64>,
-    pub returns: PeriodReturns,
-}
+use crate::analysis::AnalyzedAsset;
+use crate::format::{
+    NOT_AVAILABLE, format_date, format_number, format_percent, format_price, format_signed_percent,
+};
 
 /// Horizontal alignment of a table column.
 #[derive(Clone, Copy)]
@@ -20,58 +12,95 @@ pub enum Align {
     Right,
 }
 
-/// Builds the returns table, one line per asset, ending with a newline.
-pub fn returns_table(rows: &[AssetReturns]) -> String {
-    let headers = ["Asset", "Date", "Close", "1D", "1W", "1M", "YTD", "1Y"];
-    let align = [
-        Align::Left,
-        Align::Left,
-        Align::Right,
-        Align::Right,
-        Align::Right,
-        Align::Right,
-        Align::Right,
-        Align::Right,
+/// Returns per period, one line per asset.
+pub fn returns_table(assets: &[AnalyzedAsset]) -> String {
+    let headers = [
+        "Asset", "Date", "Close", "1D", "1W", "1M", "YTD", "1Y", "Data",
     ];
+    let mut align = [Align::Right; 9];
+    align[0] = Align::Left;
+    align[1] = Align::Left;
+    align[8] = Align::Left;
 
-    let cells: Vec<Vec<String>> = rows
+    let rows: Vec<Vec<String>> = assets
         .iter()
-        .map(|row| {
+        .map(|asset| {
+            let m = &asset.metrics;
             vec![
-                row.id.clone(),
-                date_cell(row.last_date),
-                close_cell(row.last_close),
-                percent_cell(row.returns.day),
-                percent_cell(row.returns.week),
-                percent_cell(row.returns.month),
-                percent_cell(row.returns.ytd),
-                percent_cell(row.returns.year),
+                m.name.clone(),
+                or_na(m.last_date.map(format_date)),
+                or_na(m.last_close.map(format_price)),
+                signed(m.returns.day),
+                signed(m.returns.week),
+                signed(m.returns.month),
+                signed(m.returns.ytd),
+                signed(m.returns.year),
+                String::from(if m.stale { "STALE" } else { "ok" }),
             ]
         })
         .collect();
-
-    render_table(&headers, &cells, &align)
+    render_table(&headers, &rows, &align)
 }
 
-fn date_cell(date: Option<NaiveDate>) -> String {
-    match date {
-        Some(date) => format_date(date),
-        None => NOT_AVAILABLE.to_string(),
-    }
+/// Volatility, trend, drawdown and today's move, one line per asset.
+pub fn risk_table(assets: &[AnalyzedAsset]) -> String {
+    let headers = [
+        "Asset",
+        "Vol 20d",
+        "Vol 60d",
+        "Pctl",
+        "Trend",
+        "vs SMA200",
+        "Drawdown",
+        "Max DD",
+        "Since high",
+        "Move",
+    ];
+    let mut align = [Align::Right; 10];
+    align[0] = Align::Left;
+    align[4] = Align::Left;
+    align[9] = Align::Left;
+
+    let rows: Vec<Vec<String>> = assets
+        .iter()
+        .map(|asset| {
+            let m = &asset.metrics;
+            // For a level indicator (VIX) the percentile is that of its level.
+            let percentile = if m.is_level() {
+                m.level_percentile
+            } else {
+                m.vol_percentile
+            };
+            vec![
+                m.name.clone(),
+                or_na(m.vol_short.map(|v| format_percent(v, 1))),
+                or_na(m.vol_long.map(|v| format_percent(v, 1))),
+                or_na(percentile.map(|p| format_number(p, 0))),
+                or_na(m.trend.map(|t| t.label().to_string())),
+                signed(m.distance_to_sma_long()),
+                signed(m.drawdown.map(|d| d.current)),
+                signed(m.drawdown.map(|d| d.max)),
+                or_na(m.drawdown.map(|d| format!("{} d", d.days_since_peak))),
+                or_na(m.move_z.map(|z| {
+                    let flag = if m.has_unusual_move() {
+                        "  UNUSUAL"
+                    } else {
+                        ""
+                    };
+                    format!("{z:+.1}σ{flag}")
+                })),
+            ]
+        })
+        .collect();
+    render_table(&headers, &rows, &align)
 }
 
-fn close_cell(close: Option<f64>) -> String {
-    match close {
-        Some(close) => format_number(close, 2),
-        None => NOT_AVAILABLE.to_string(),
-    }
+fn or_na(text: Option<String>) -> String {
+    text.unwrap_or_else(|| NOT_AVAILABLE.to_string())
 }
 
-fn percent_cell(ratio: Option<f64>) -> String {
-    match ratio {
-        Some(ratio) => format_signed_percent(ratio, 2),
-        None => NOT_AVAILABLE.to_string(),
-    }
+fn signed(ratio: Option<f64>) -> String {
+    or_na(ratio.map(|r| format_signed_percent(r, 2)))
 }
 
 /// Renders a table with a header, a separator line and one line per row.
@@ -141,18 +170,5 @@ mod tests {
         let rows = vec![strings(&["only"])];
         let table = render_table(&["A", "B"], &rows, &[Align::Left, Align::Left]);
         assert_eq!(table, "A     B\n----  -\nonly\n");
-    }
-
-    #[test]
-    fn returns_table_shows_not_available() {
-        let rows = [AssetReturns {
-            id: String::from("empty"),
-            last_date: None,
-            last_close: None,
-            returns: PeriodReturns::default(),
-        }];
-        let table = returns_table(&rows);
-        let last_line = table.lines().last().unwrap();
-        assert_eq!(last_line.matches("n/a").count(), 7);
     }
 }

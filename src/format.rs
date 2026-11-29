@@ -1,7 +1,7 @@
 //! Formatting of numbers, percentages and dates for display, in English
 //! style: `1,234.56`, `+2.12%`, `Jan 15, 2026`.
 
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 
 /// Shown instead of a value that is missing or cannot be computed.
 pub const NOT_AVAILABLE: &str = "n/a";
@@ -33,6 +33,21 @@ pub fn format_number(value: f64, decimals: usize) -> String {
     out
 }
 
+/// Formats a price with as many decimals as its size needs: 2 for most
+/// prices (`7,297.49`), 4 below 10 so currencies stay meaningful (`1.0972`).
+pub fn format_price(value: f64) -> String {
+    let decimals = if value.abs() < 10.0 { 4 } else { 2 };
+    format_number(value, decimals)
+}
+
+/// Formats a ratio as a percentage without a sign: `0.182` is `"18.2%"`.
+pub fn format_percent(ratio: f64, decimals: usize) -> String {
+    if !ratio.is_finite() {
+        return NOT_AVAILABLE.to_string();
+    }
+    format!("{}%", format_number(ratio * 100.0, decimals))
+}
+
 /// Formats a ratio as a percentage with an explicit sign:
 /// `0.0212` is `"+2.12%"`, `-0.032` is `"-3.20%"`, and zero is `"0.00%"`.
 pub fn format_signed_percent(ratio: f64, decimals: usize) -> String {
@@ -54,6 +69,11 @@ pub fn format_signed_percent(ratio: f64, decimals: usize) -> String {
 /// Formats a date as `"Jan 15, 2026"`.
 pub fn format_date(date: NaiveDate) -> String {
     date.format("%b %-d, %Y").to_string()
+}
+
+/// Formats a UTC timestamp as `"Nov 29, 2026, 22:41 UTC"`.
+pub fn format_datetime(moment: DateTime<Utc>) -> String {
+    moment.format("%b %-d, %Y, %H:%M UTC").to_string()
 }
 
 /// Inserts a comma every three digits from the right: `"1234567"` → `"1,234,567"`.
@@ -105,6 +125,20 @@ mod tests {
     }
 
     #[test]
+    fn price_decimals_depend_on_size() {
+        assert_eq!(format_price(7297.490234375), "7,297.49");
+        assert_eq!(format_price(23.81), "23.81");
+        assert_eq!(format_price(1.0972130298614502), "1.0972");
+    }
+
+    #[test]
+    fn percent_without_sign() {
+        assert_eq!(format_percent(0.182, 1), "18.2%");
+        assert_eq!(format_percent(-0.05, 0), "-5%");
+        assert_eq!(format_percent(f64::NAN, 1), "n/a");
+    }
+
+    #[test]
     fn percent_has_explicit_sign() {
         assert_eq!(format_signed_percent(0.0212, 2), "+2.12%");
         assert_eq!(format_signed_percent(-0.032, 1), "-3.2%");
@@ -121,6 +155,12 @@ mod tests {
     #[test]
     fn percent_not_finite_is_not_available() {
         assert_eq!(format_signed_percent(f64::NAN, 2), "n/a");
+    }
+
+    #[test]
+    fn datetime_in_utc() {
+        let moment = "2026-11-29T22:41:07Z".parse::<DateTime<Utc>>().unwrap();
+        assert_eq!(format_datetime(moment), "Nov 29, 2026, 22:41 UTC");
     }
 
     #[test]

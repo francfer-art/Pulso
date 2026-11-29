@@ -1,0 +1,32 @@
+# Small, fixed market used by the snapshot tests of the summary and the regime.
+# The CSV files were generated once from a seeded random walk and are never regenerated.
+
+[[asset]]
+id = "alpha"
+name = "Alpha Index"
+ticker = "ALPHA"
+kind = "index"
+
+[[asset]]
+id = "beta"
+name = "Beta Index"
+ticker = "BETA"
+kind = "index"
+
+[[asset]]
+id = "gamma"
+name = "Gamma Coin"
+ticker = "GAMMA"
+kind = "crypto"
+
+[[asset]]
+id = "metal"
+name = "Metal"
+ticker = "METAL"
+kind = "commodity"
+
+[[asset]]
+id = "fear"
+name = "Fear Index"
+ticker = "FEAR"
+kind = "level_indicator"

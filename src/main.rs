@@ -1,11 +1,19 @@
 //! Pulso: a daily market thermometer.
 //!
-//! Entry point. For now it prints a banner and writes a placeholder page to
-//! `public/`; the `update`, `build` and `run` subcommands will be added in
-//! later phases.
+//! Command-line entry point:
+//!
+//! ```text
+//! pulso update   # download the prices that are missing (network)
+//! pulso build    # compute metrics and generate public/ from data/ (no network)
+//! pulso run      # update + build
+//! ```
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use chrono::Utc;
+use clap::{Parser, Subcommand};
+
+mod analysis;
 mod charts;
 mod config;
 mod data;
@@ -14,21 +22,50 @@ mod metrics;
 mod regime;
 mod report;
 mod site;
+mod snapshot;
 mod summary;
+mod update;
 
+use analysis::AnalyzedAsset;
 use config::Config;
-use data::DataError;
-use report::{Align, AssetReturns};
+use data::source::RetryPolicy;
+use data::yahoo::Yahoo;
+use update::UpdateStatus;
 
-/// The list of tracked assets.
-const ASSETS_FILE: &str = "assets.toml";
+/// A daily market thermometer: downloads daily closes, computes descriptive
+/// metrics and generates a static website.
+#[derive(Parser)]
+#[command(name = "pulso", version)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
 
-/// Directory where the generated website is written.
-const OUTPUT_DIR: &str = "public";
+    /// The assets file.
+    #[arg(long, global = true, default_value = "assets.toml")]
+    assets: PathBuf,
 
-/// Folder of small fixed price files, used until real data is downloaded
-/// (Phase 2). Another folder can be passed as the first argument.
-const SAMPLE_DIR: &str = "tests/fixtures";
+    /// The data folder (prices/, snapshots/, status.json).
+    #[arg(long, global = true, default_value = "data")]
+    data: PathBuf,
+
+    /// Where the website is generated.
+    #[arg(long, global = true, default_value = "public")]
+    out: PathBuf,
+
+    /// Public URL of the site, for canonical and Open Graph links.
+    #[arg(long, global = true, default_value = site::DEFAULT_BASE_URL)]
+    base_url: String,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Download the prices that are missing (needs network).
+    Update,
+    /// Compute the metrics and generate the website from the data folder (no network).
+    Build,
+    /// Update, then build.
+    Run,
+}
 
 /// Returns the one-line banner shown when the program starts.
 fn banner() -> String {
@@ -48,88 +85,144 @@ fn build_id() -> String {
     }
 }
 
-/// Reads every CSV in `dir` and computes its returns. A file that cannot be
-/// read is reported and skipped, so one bad asset never stops the whole run.
-fn load_returns(dir: &Path) -> Result<Vec<AssetReturns>, DataError> {
-    let mut rows = Vec::new();
-    for path in data::list_csv_files(dir)? {
-        // The asset id is the file name without `.csv`: `sp500.csv` → `sp500`.
-        let id = path
-            .file_stem()
-            .and_then(|stem| stem.to_str())
-            .unwrap_or("unknown")
-            .to_string();
+/// `pulso update`
+fn run_update(config: &Config, data_dir: &Path) -> anyhow::Result<()> {
+    let source = Yahoo::new();
+    println!(
+        "Updating {} assets from Yahoo Finance...",
+        config.assets.len()
+    );
+    let status = update::update_all(
+        &source,
+        config,
+        data_dir,
+        Utc::now(),
+        RetryPolicy::DEFAULT,
+        update::PAUSE_BETWEEN_ASSETS,
+    );
+    update::write_status(data_dir, &status)?;
 
-        match data::read_csv(&path) {
-            Ok(series) => rows.push(AssetReturns {
-                id,
-                last_date: series.dates().last().copied(),
-                last_close: series.closes().last().copied(),
-                returns: metrics::period_returns(series.dates(), series.closes()),
-            }),
-            Err(err) => eprintln!("warning: skipping {}: {err}", path.display()),
-        }
-    }
-    Ok(rows)
+    let failed = status.assets.values().filter(|s| !s.ok).count();
+    println!(
+        "Done: {} ok, {failed} failed.",
+        status.assets.len() - failed
+    );
+    Ok(())
 }
 
-/// Prints the configured assets as a table.
-fn print_assets(config: &Config) {
-    let headers = ["Id", "Name", "Ticker", "Kind", "Days/yr"];
-    let align = [
-        Align::Left,
-        Align::Left,
-        Align::Left,
-        Align::Left,
-        Align::Right,
-    ];
-    let rows: Vec<Vec<String>> = config
+/// Reads every asset's history and computes its metrics. An asset without a
+/// readable file still gets an (empty, stale) entry so it shows up as such.
+fn analyze_all(config: &Config, data_dir: &Path, status: &UpdateStatus) -> Vec<AnalyzedAsset> {
+    config
         .assets
         .iter()
         .map(|asset| {
-            vec![
-                asset.id.clone(),
-                asset.name.clone(),
-                asset.ticker.clone(),
-                asset.kind.label().to_string(),
-                asset.days_per_year().to_string(),
-            ]
+            let path = update::prices_path(data_dir, &asset.id);
+            let series = match data::read_csv(&path) {
+                Ok(series) => series,
+                Err(err) => {
+                    eprintln!("warning: {}: {err}", asset.id);
+                    data::Series::empty()
+                }
+            };
+            let failed = status.assets.get(&asset.id).is_some_and(|s| !s.ok);
+            let metrics = analysis::analyze(asset, &series, failed);
+            AnalyzedAsset { metrics, series }
         })
-        .collect();
-    print!("{}", report::render_table(&headers, &rows, &align));
+        .collect()
+}
+
+/// `pulso build`
+fn run_build(config: &Config, cli: &Cli) -> anyhow::Result<()> {
+    let status = update::read_status(&cli.data);
+    let assets = analyze_all(config, &cli.data, &status);
+    let metrics: Vec<analysis::AssetMetrics> = assets.iter().map(|a| a.metrics.clone()).collect();
+
+    let regime = regime::assess(&metrics);
+    let as_of = analysis::as_of_date(&metrics);
+    let previous = as_of.and_then(|date| snapshot::previous_regime(&cli.data, date));
+    let summary = summary::summarize(&metrics, &regime, previous.map(|(_, r)| r));
+    let correlations = analysis::correlations(&assets);
+    // Last line of defence: never publish a summary that reads like advice.
+    if let Some(word) = summary.iter().find_map(|s| summary::find_forbidden(s)) {
+        anyhow::bail!("the summary contains the forbidden expression '{word}'; not publishing");
+    }
+
+    println!("\nReturns\n");
+    print!("{}", report::returns_table(&assets));
+    println!("\nRisk\n");
+    print!("{}", report::risk_table(&assets));
+    println!(
+        "\nRegime: {}",
+        regime
+            .regime
+            .map(regime::Regime::label)
+            .unwrap_or("not enough data")
+    );
+    for sentence in &summary {
+        println!("  {sentence}");
+    }
+    println!();
+
+    if let Some(date) = as_of {
+        let path = snapshot::write_snapshot(&cli.data, date, &regime, &summary, &metrics)?;
+        println!("Wrote {}", path.display());
+    }
+
+    let build = build_id();
+    // `build` never touches the network: the provider name comes from the last update.
+    let source = if status.source.is_empty() {
+        "Yahoo Finance"
+    } else {
+        status.source.as_str()
+    };
+    let input = site::SiteInput {
+        assets: &assets,
+        regime: &regime,
+        summary: &summary,
+        correlations: &correlations,
+        source,
+        updated_at: status.updated_at.unwrap_or_else(Utc::now),
+        build_id: &build,
+        base_url: &cli.base_url,
+    };
+    site::build_site(&cli.out, &input)?;
+    println!(
+        "Wrote the website to {}/ (build: {build})",
+        cli.out.display()
+    );
+    Ok(())
 }
 
 fn main() -> anyhow::Result<()> {
+    let cli = Cli::parse();
     println!("{}", banner());
+    let config = config::load_config(&cli.assets)?;
 
-    let config = config::load_config(Path::new(ASSETS_FILE))?;
-    println!("\n{} assets in {ASSETS_FILE}\n", config.assets.len());
-    print_assets(&config);
-
-    // Temporary argument handling; Phase 2 adds proper subcommands with clap.
-    let dir = std::env::args()
-        .nth(1)
-        .unwrap_or_else(|| String::from(SAMPLE_DIR));
-    let rows = load_returns(Path::new(&dir))?;
-    println!("\nReturns from {dir}/\n");
-    print!("{}", report::returns_table(&rows));
-    println!();
-
-    let build = build_id();
-    site::write_coming_soon(Path::new(OUTPUT_DIR), &build)?;
-    println!("Wrote {OUTPUT_DIR}/index.html (build: {build})");
-
-    Ok(())
+    match cli.command {
+        Command::Update => run_update(&config, &cli.data),
+        Command::Build => run_build(&config, &cli),
+        Command::Run => {
+            run_update(&config, &cli.data)?;
+            run_build(&config, &cli)
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clap::CommandFactory;
 
     #[test]
     fn banner_contains_name_and_version() {
         let text = banner();
         assert!(text.starts_with("pulso v"));
         assert!(text.contains(env!("CARGO_PKG_VERSION")));
+    }
+
+    #[test]
+    fn cli_definition_is_valid() {
+        Cli::command().debug_assert();
     }
 }

@@ -5,7 +5,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// The whole `assets.toml` file.
 #[derive(Debug, Deserialize)]
@@ -26,11 +26,13 @@ pub struct Asset {
     pub kind: AssetKind,
     /// Optional override; read it through [`Asset::days_per_year`].
     days_per_year: Option<u32>,
+    /// Optional shorter name for tight spaces (chart labels).
+    short_name: Option<String>,
 }
 
 /// What kind of instrument an asset is. In the TOML file it is written in
 /// snake_case: `fixed_income`, `level_indicator`...
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AssetKind {
     Index,
@@ -57,6 +59,11 @@ impl AssetKind {
 }
 
 impl Asset {
+    /// The short name if one is configured, otherwise the full name.
+    pub fn short_name(&self) -> &str {
+        self.short_name.as_deref().unwrap_or(&self.name)
+    }
+
     /// Trading days per year used to annualize: the value from the file if
     /// given, otherwise 365 for crypto (it trades every day) and 252 for the rest.
     pub fn days_per_year(&self) -> u32 {

@@ -1,45 +1,1001 @@
-//! Renders the static website pages into `public/`.
+//! Renders the static website into `public/`.
+//!
+//! Templates live in `templates/` and are compiled into the program by
+//! askama, so a typo in a field name is a compile error. Every value is
+//! formatted here, in Rust, so the templates contain no logic beyond loops
+//! and `if`s. Askama escapes HTML in every value automatically.
 
+use std::fmt;
 use std::fs;
-use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// Placeholder page shown while the real site is under construction.
-///
-/// `include_str!` reads the file at compile time and embeds its contents in
-/// the binary as a `&'static str`, so the program needs no files at runtime.
-const COMING_SOON_TEMPLATE: &str = include_str!("../templates/coming_soon.html");
+use askama::Template;
+use chrono::{DateTime, Utc};
 
-/// Builds the placeholder page, stamping it with `build_id`.
-fn render_coming_soon(build_id: &str) -> String {
-    COMING_SOON_TEMPLATE.replace("{{BUILD_ID}}", build_id)
+use crate::analysis::{
+    AnalyzedAsset, AssetMetrics, MIN_PERCENTILE_HISTORY, PERCENTILE_YEARS, SLOPE_LOOKBACK,
+    SMA_LONG, SMA_SHORT, VOL_LONG, VOL_SHORT,
+};
+use crate::analysis::{CORRELATION_LAG, CORRELATION_WINDOW, Correlations};
+use crate::charts::{self, Line};
+use crate::data::SUSPICIOUS_JUMP;
+use crate::format::{
+    NOT_AVAILABLE, format_date, format_datetime, format_number, format_percent, format_price,
+    format_signed_percent,
+};
+use crate::metrics::{self, UNUSUAL_SIGMAS};
+use crate::regime::{
+    BREADTH_THRESHOLDS, MIN_SIGNALS, PERCENTILE_THRESHOLDS, REGIME_THRESHOLDS, Regime,
+    RegimeAssessment, Signal,
+};
+
+const STYLE_CSS: &str = include_str!("../static/style.css");
+const FAVICON_SVG: &str = include_str!("../static/favicon.svg");
+/// Preview image for links shared on LinkedIn and others (they don't accept
+/// SVG). `include_bytes!` embeds a binary file, as `include_str!` does text.
+const OG_IMAGE_PNG: &[u8] = include_bytes!("../static/og-image.png");
+
+/// Public address of the site, used for canonical and Open Graph URLs.
+pub const DEFAULT_BASE_URL: &str = "https://francfer-art.github.io/Pulso/";
+
+/// Everything the website is built from.
+pub struct SiteInput<'a> {
+    pub assets: &'a [AnalyzedAsset],
+    pub regime: &'a RegimeAssessment,
+    /// Sentences of the text summary.
+    pub summary: &'a [String],
+    pub correlations: &'a Correlations,
+    /// Name of the data provider, e.g. "Yahoo Finance".
+    pub source: &'a str,
+    /// When the data was last updated.
+    pub updated_at: DateTime<Utc>,
+    pub build_id: &'a str,
+    /// Absolute URL of the site root, ending in `/`.
+    pub base_url: &'a str,
 }
 
-/// Writes the placeholder page to `<out_dir>/index.html`, creating `out_dir`
-/// if it does not exist.
-pub fn write_coming_soon(out_dir: &Path, build_id: &str) -> io::Result<()> {
-    fs::create_dir_all(out_dir)?;
-    fs::write(out_dir.join("index.html"), render_coming_soon(build_id))?;
+/// Everything that can go wrong while writing the site.
+#[derive(Debug)]
+pub enum SiteError {
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    Render(askama::Error),
+}
+
+impl fmt::Display for SiteError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            SiteError::Io { path, source } => {
+                write!(f, "cannot write {}: {source}", path.display())
+            }
+            SiteError::Render(err) => write!(f, "cannot render a page: {err}"),
+        }
+    }
+}
+
+impl std::error::Error for SiteError {}
+
+impl From<askama::Error> for SiteError {
+    fn from(err: askama::Error) -> SiteError {
+        SiteError::Render(err)
+    }
+}
+
+// --- View models: what the templates see ------------------------------------
+
+/// Fields shared by every page (used by `base.html`).
+struct Common {
+    title: String,
+    description: String,
+    canonical_url: String,
+    base_url: String,
+    /// Path from the page to the site root: "" or "../", or the absolute
+    /// base URL for the 404 page, which can be served from any path.
+    root: String,
+    source: String,
+    updated: String,
+    build_id: String,
+}
+
+/// A formatted number plus a CSS class (`pos`, `neg` or none). The sign is
+/// always part of the text, so color is never the only signal.
+struct Cell {
+    text: String,
+    class: &'static str,
+}
+
+impl Cell {
+    fn plain(text: String) -> Cell {
+        Cell { text, class: "" }
+    }
+
+    /// A signed percentage, colored by its sign.
+    fn signed(ratio: Option<f64>) -> Cell {
+        match ratio {
+            Some(r) => Cell {
+                text: format_signed_percent(r, 2),
+                class: sign_class(r),
+            },
+            None => Cell::plain(NOT_AVAILABLE.to_string()),
+        }
+    }
+}
+
+fn sign_class(value: f64) -> &'static str {
+    // Rounded to 2 decimals in percent, anything this small displays as 0.00%.
+    if value > 0.000_05 {
+        "pos"
+    } else if value < -0.000_05 {
+        "neg"
+    } else {
+        ""
+    }
+}
+
+/// One labelled value on an asset page.
+struct Item {
+    label: String,
+    value: Cell,
+}
+
+impl Item {
+    fn new(label: impl Into<String>, value: Cell) -> Item {
+        Item {
+            label: label.into(),
+            value,
+        }
+    }
+}
+
+struct IndexRow {
+    name: String,
+    href: String,
+    date: String,
+    close: String,
+    returns: Vec<Cell>,
+    trend: String,
+    vol: String,
+    percentile: String,
+    drawdown: Cell,
+    stale: bool,
+    /// e.g. "+2.3σ move", or empty.
+    unusual: String,
+    /// Inline SVG of the last 3 months.
+    spark: String,
+}
+
+/// One input of the regime, as shown in the regime card.
+struct SignalRow {
+    label: String,
+    value: String,
+    points: String,
+}
+
+/// One row of the accessible correlation table.
+struct CorrelationRow {
+    label: String,
+    cells: Vec<String>,
+}
+
+#[derive(Template)]
+#[template(path = "index.html")]
+struct IndexPage {
+    common: Common,
+    as_of: String,
+    rows: Vec<IndexRow>,
+    regime_label: String,
+    regime_slug: String,
+    gauge: String,
+    signals: Vec<SignalRow>,
+    summary: Vec<String>,
+    heatmap: String,
+    correlation_labels: Vec<String>,
+    correlation_rows: Vec<CorrelationRow>,
+    correlation_note: String,
+    correlation_window: usize,
+}
+
+#[derive(Template)]
+#[template(path = "asset.html")]
+struct AssetPage {
+    common: Common,
+    name: String,
+    ticker: String,
+    kind: String,
+    date: String,
+    close: String,
+    day: Cell,
+    stale: bool,
+    unusual: String,
+    is_level: bool,
+    level_percentile: String,
+    returns: Vec<Item>,
+    risk: Vec<Item>,
+    drawdown: Vec<Item>,
+    /// Inline SVG charts (empty when there is not enough data).
+    price_chart: String,
+    drawdown_chart: String,
+}
+
+#[derive(Template)]
+#[template(path = "404.html")]
+struct NotFoundPage {
+    common: Common,
+}
+
+#[derive(Template)]
+#[template(path = "methodology.html")]
+struct MethodologyPage {
+    common: Common,
+    vol_short: usize,
+    vol_long: usize,
+    sma_short: usize,
+    sma_long: usize,
+    slope_lookback: usize,
+    percentile_years: usize,
+    min_history: usize,
+    unusual_sigmas: String,
+    suspicious_jump: String,
+    correlation_window: usize,
+    correlation_lag: usize,
+    breadth_thresholds: Vec<String>,
+    percentile_thresholds: Vec<String>,
+    regime_thresholds: Vec<String>,
+    min_signals: usize,
+}
+
+// --- Building the pages -------------------------------------------------------
+
+/// Writes the whole site into `out_dir`.
+pub fn build_site(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError> {
+    let metrics: Vec<AssetMetrics> = input.assets.iter().map(|a| a.metrics.clone()).collect();
+    let as_of = crate::analysis::as_of_date(&metrics)
+        .map(format_date)
+        .unwrap_or_else(|| NOT_AVAILABLE.to_string());
+    let regime_label = input
+        .regime
+        .regime
+        .map(Regime::label)
+        .unwrap_or("Not enough data");
+    let correlations = input.correlations;
+
+    let index = IndexPage {
+        common: common(
+            input,
+            "Pulso · Daily market thermometer",
+            &format!(
+                "How calm or stressed markets look today: volatility, trend, drawdowns and correlations of major assets. Closing prices as of {as_of}."
+            ),
+            "index.html",
+            "",
+        ),
+        as_of: as_of.clone(),
+        rows: input.assets.iter().map(index_row).collect(),
+        regime_label: regime_label.to_string(),
+        regime_slug: input
+            .regime
+            .regime
+            .map(Regime::slug)
+            .unwrap_or("none")
+            .to_string(),
+        gauge: charts::regime_gauge(
+            "regime",
+            input.regime.score,
+            REGIME_THRESHOLDS,
+            &format!("Market regime: {regime_label}"),
+            &match input.regime.score {
+                Some(score) => format!(
+                    "Gauge from Calm to Stressed. The score is {} out of 3.",
+                    format_number(score, 2)
+                ),
+                None => "Gauge from Calm to Stressed. Not enough data for a score.".to_string(),
+            },
+        ),
+        signals: signal_rows(input.regime),
+        summary: input.summary.to_vec(),
+        heatmap: charts::heatmap(
+            "correlations",
+            &correlations.labels,
+            &correlations.now,
+            &correlation_changes(correlations),
+            &format!("Correlation of daily returns over the last {CORRELATION_WINDOW} sessions"),
+            "Matrix of Pearson correlations between every pair of assets, from -1 to 1. Each cell shows its value.",
+        ),
+        correlation_labels: correlations.labels.clone(),
+        correlation_rows: correlation_rows(correlations),
+        correlation_note: biggest_correlation_change(correlations),
+        correlation_window: CORRELATION_WINDOW,
+    };
+    write(&out_dir.join("index.html"), &index.render()?)?;
+
+    for item in input.assets {
+        let page = asset_page(input, item);
+        let path = out_dir
+            .join("assets")
+            .join(format!("{}.html", item.metrics.id));
+        write(&path, &page.render()?)?;
+    }
+
+    let methodology = MethodologyPage {
+        common: common(
+            input,
+            "Methodology · Pulso",
+            "How every number on Pulso is computed: returns, volatility, percentiles, trend, drawdown and unusual moves.",
+            "methodology.html",
+            "",
+        ),
+        vol_short: VOL_SHORT,
+        vol_long: VOL_LONG,
+        sma_short: SMA_SHORT,
+        sma_long: SMA_LONG,
+        slope_lookback: SLOPE_LOOKBACK,
+        percentile_years: PERCENTILE_YEARS,
+        min_history: MIN_PERCENTILE_HISTORY,
+        unusual_sigmas: format_number(UNUSUAL_SIGMAS, 0),
+        suspicious_jump: format_percent(SUSPICIOUS_JUMP, 0),
+        correlation_window: CORRELATION_WINDOW,
+        correlation_lag: CORRELATION_LAG,
+        breadth_thresholds: BREADTH_THRESHOLDS
+            .iter()
+            .map(|t| format_percent(*t, 0))
+            .collect(),
+        percentile_thresholds: PERCENTILE_THRESHOLDS
+            .iter()
+            .map(|t| format_number(*t, 0))
+            .collect(),
+        regime_thresholds: REGIME_THRESHOLDS
+            .iter()
+            .map(|t| format_number(*t, 2))
+            .collect(),
+        min_signals: MIN_SIGNALS,
+    };
+    write(&out_dir.join("methodology.html"), &methodology.render()?)?;
+
+    let not_found = NotFoundPage {
+        common: common(
+            input,
+            "Page not found · Pulso",
+            "This page does not exist.",
+            "404.html",
+            input.base_url,
+        ),
+    };
+    write(&out_dir.join("404.html"), not_found.render()?)?;
+
+    write(&out_dir.join("style.css"), STYLE_CSS)?;
+    write(&out_dir.join("favicon.svg"), FAVICON_SVG)?;
+    write(&out_dir.join("og-image.png"), OG_IMAGE_PNG)?;
+    write(&out_dir.join("robots.txt"), robots_txt(input.base_url))?;
+    write(&out_dir.join("sitemap.xml"), sitemap_xml(input))?;
     Ok(())
+}
+
+fn robots_txt(base_url: &str) -> String {
+    format!("User-agent: *\nAllow: /\nSitemap: {base_url}sitemap.xml\n")
+}
+
+/// Lists every page so search engines can find them.
+fn sitemap_xml(input: &SiteInput) -> String {
+    let mut paths = vec!["index.html".to_string(), "methodology.html".to_string()];
+    paths.extend(
+        input
+            .assets
+            .iter()
+            .map(|a| format!("assets/{}.html", a.metrics.id)),
+    );
+    let mut xml = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    );
+    let lastmod = input.updated_at.format("%Y-%m-%d");
+    for path in paths {
+        xml.push_str(&format!(
+            "  <url><loc>{}{}</loc><lastmod>{lastmod}</lastmod></url>\n",
+            charts::escape_xml(input.base_url),
+            charts::escape_xml(&path)
+        ));
+    }
+    xml.push_str("</urlset>\n");
+    xml
+}
+
+fn common(input: &SiteInput, title: &str, description: &str, path: &str, root: &str) -> Common {
+    Common {
+        title: title.to_string(),
+        description: description.to_string(),
+        canonical_url: format!("{}{path}", input.base_url),
+        base_url: input.base_url.to_string(),
+        root: root.to_string(),
+        source: input.source.to_string(),
+        updated: format_datetime(input.updated_at),
+        build_id: input.build_id.to_string(),
+    }
+}
+
+/// The rows of the regime card: each signal, its value and its points.
+fn signal_rows(regime: &RegimeAssessment) -> Vec<SignalRow> {
+    let points = |signal: Option<Signal>| match signal {
+        Some(s) => format!("{} of 3 pts", s.points),
+        None => NOT_AVAILABLE.to_string(),
+    };
+    let mut rows = vec![
+        SignalRow {
+            label: format!("Risk assets above their {SMA_LONG}-session average"),
+            value: match regime.breadth {
+                Some(s) => format!(
+                    "{} of {} ({})",
+                    regime.risk_above,
+                    regime.risk_total,
+                    format_percent(s.value, 0)
+                ),
+                None => NOT_AVAILABLE.to_string(),
+            },
+            points: points(regime.breadth),
+        },
+        SignalRow {
+            label: "Median volatility percentile".to_string(),
+            value: or_na(regime.volatility.map(|s| format_number(s.value, 0))),
+            points: points(regime.volatility),
+        },
+        SignalRow {
+            label: "VIX percentile".to_string(),
+            value: or_na(regime.vix.map(|s| format_number(s.value, 0))),
+            points: points(regime.vix),
+        },
+    ];
+    rows.push(SignalRow {
+        label: "Average score".to_string(),
+        value: or_na(
+            regime
+                .score
+                .map(|s| format!("{} of 3", format_number(s, 2))),
+        ),
+        points: String::new(),
+    });
+    rows
+}
+
+/// `now - year_ago` for every pair where both exist.
+fn correlation_changes(c: &Correlations) -> Vec<Vec<Option<f64>>> {
+    c.now
+        .iter()
+        .zip(&c.year_ago)
+        .map(|(now_row, ago_row)| {
+            now_row
+                .iter()
+                .zip(ago_row)
+                .map(|(now, ago)| Some((*now)? - (*ago)?))
+                .collect()
+        })
+        .collect()
+}
+
+fn correlation_rows(c: &Correlations) -> Vec<CorrelationRow> {
+    let changes = correlation_changes(c);
+    c.labels
+        .iter()
+        .enumerate()
+        .map(|(i, label)| CorrelationRow {
+            label: label.clone(),
+            cells: (0..c.labels.len())
+                .map(|j| match (c.now[i][j], changes[i][j]) {
+                    _ if i == j => "1".to_string(),
+                    (Some(r), Some(d)) => {
+                        format!(
+                            "{} ({} vs 1 y ago)",
+                            format_number(r, 2),
+                            signed_number(d, 2)
+                        )
+                    }
+                    (Some(r), None) => format_number(r, 2),
+                    _ => NOT_AVAILABLE.to_string(),
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+fn signed_number(value: f64, decimals: usize) -> String {
+    let text = format_number(value, decimals);
+    if value > 0.0 && text.chars().any(|c| c.is_ascii_digit() && c != '0') {
+        format!("+{text}")
+    } else {
+        text
+    }
+}
+
+/// A sentence about the pair whose correlation changed most in a year.
+fn biggest_correlation_change(c: &Correlations) -> String {
+    let changes = correlation_changes(c);
+    let mut best: Option<(usize, usize, f64)> = None;
+    for (i, row) in changes.iter().enumerate() {
+        // Only the upper triangle: each pair once, and not the diagonal.
+        for (j, change) in row.iter().enumerate().skip(i + 1) {
+            if let Some(d) = *change
+                && best.is_none_or(|(_, _, b)| d.abs() > b.abs())
+            {
+                best = Some((i, j, d));
+            }
+        }
+    }
+    match best {
+        Some((i, j, d)) => format!(
+            "Largest change versus a year ago: {} and {}, {} (from {} to {}).",
+            c.labels[i],
+            c.labels[j],
+            signed_number(d, 2),
+            or_na(c.year_ago[i][j].map(|r| format_number(r, 2))),
+            or_na(c.now[i][j].map(|r| format_number(r, 2)))
+        ),
+        None => String::new(),
+    }
+}
+
+fn or_na(text: Option<String>) -> String {
+    text.unwrap_or_else(|| NOT_AVAILABLE.to_string())
+}
+
+/// "+2.3σ move" when today's move is unusual, otherwise empty.
+fn unusual_badge(asset: &AssetMetrics) -> String {
+    match asset.move_z {
+        Some(z) if asset.has_unusual_move() => format!("{z:+.1}σ move"),
+        _ => String::new(),
+    }
+}
+
+fn index_row(item: &AnalyzedAsset) -> IndexRow {
+    let asset = &item.metrics;
+    let (returns, percentile) = if asset.is_level() {
+        let empty = || Cell::plain(NOT_AVAILABLE.to_string());
+        (
+            vec![empty(), empty(), empty(), empty(), empty()],
+            asset.level_percentile,
+        )
+    } else {
+        let r = &asset.returns;
+        (
+            vec![
+                Cell::signed(r.day),
+                Cell::signed(r.week),
+                Cell::signed(r.month),
+                Cell::signed(r.ytd),
+                Cell::signed(r.year),
+            ],
+            asset.vol_percentile,
+        )
+    };
+    IndexRow {
+        name: asset.name.clone(),
+        href: format!("assets/{}.html", asset.id),
+        date: or_na(asset.last_date.map(format_date)),
+        close: or_na(asset.last_close.map(format_price)),
+        returns,
+        trend: or_na(asset.trend.map(|t| t.label().to_string())),
+        vol: or_na(asset.vol_short.map(|v| format_percent(v, 1))),
+        percentile: or_na(percentile.map(|p| format_number(p, 0))),
+        drawdown: Cell::signed(asset.drawdown.map(|d| d.current)),
+        stale: asset.stale,
+        unusual: unusual_badge(asset),
+        spark: sparkline(item),
+    }
+}
+
+fn asset_page(input: &SiteInput, item: &AnalyzedAsset) -> AssetPage {
+    let asset = &item.metrics;
+    let date = or_na(asset.last_date.map(format_date));
+    let close = or_na(asset.last_close.map(format_price));
+    let description = format!(
+        "{}: close of {date}, returns, volatility, trend and drawdown.",
+        asset.name
+    );
+
+    let unusual = match asset.move_z {
+        Some(z) if asset.has_unusual_move() => format!(
+            "Today's move was unusual: {:.1} times the typical daily move of the last year ({}).",
+            z.abs(),
+            if z > 0.0 { "up" } else { "down" }
+        ),
+        _ => String::new(),
+    };
+
+    let r = &asset.returns;
+    let returns = vec![
+        Item::new("1 day", Cell::signed(r.day)),
+        Item::new("1 week", Cell::signed(r.week)),
+        Item::new("1 month", Cell::signed(r.month)),
+        Item::new("Year to date", Cell::signed(r.ytd)),
+        Item::new("1 year", Cell::signed(r.year)),
+    ];
+
+    let percent = |v: Option<f64>| Cell::plain(or_na(v.map(|v| format_percent(v, 1))));
+    let average = |sma: Option<f64>| {
+        Cell::plain(or_na(sma.map(|s| {
+            // How far the price is from the average: price / average - 1.
+            let distance = asset
+                .last_close
+                .and_then(|price| crate::metrics::simple_return(s, price));
+            match distance {
+                Some(d) => format!(
+                    "{} · price {}",
+                    format_price(s),
+                    format_signed_percent(d, 1)
+                ),
+                None => format_price(s),
+            }
+        })))
+    };
+    let risk = vec![
+        Item::new(
+            format!("Volatility, {VOL_SHORT} sessions"),
+            percent(asset.vol_short),
+        ),
+        Item::new(
+            format!("Volatility, {VOL_LONG} sessions"),
+            percent(asset.vol_long),
+        ),
+        Item::new(
+            format!("Volatility percentile, {PERCENTILE_YEARS} years"),
+            Cell::plain(or_na(asset.vol_percentile.map(|p| format_number(p, 0)))),
+        ),
+        Item::new(
+            format!("{SMA_SHORT}-session average"),
+            average(asset.sma_short),
+        ),
+        Item::new(
+            format!("{SMA_LONG}-session average"),
+            average(asset.sma_long),
+        ),
+        Item::new(
+            format!("{SMA_LONG}-session average slope ({SLOPE_LOOKBACK} sessions)"),
+            Cell::signed(asset.sma_long_slope),
+        ),
+        Item::new(
+            "Trend",
+            Cell::plain(or_na(asset.trend.map(|t| t.label().to_string()))),
+        ),
+        Item::new(
+            "Today's move",
+            Cell::plain(or_na(asset.move_z.map(|z| format!("{z:+.1}σ")))),
+        ),
+    ];
+
+    let dd = asset.drawdown;
+    let drawdown = vec![
+        Item::new("Current drawdown", Cell::signed(dd.map(|d| d.current))),
+        Item::new("Maximum drawdown", Cell::signed(dd.map(|d| d.max))),
+        Item::new(
+            "Last all-time high",
+            Cell::plain(or_na(dd.map(|d| format_date(d.peak_date)))),
+        ),
+        Item::new(
+            "Days since that high",
+            Cell::plain(or_na(
+                dd.map(|d| format_number(d.days_since_peak as f64, 0)),
+            )),
+        ),
+    ];
+
+    AssetPage {
+        common: common(
+            input,
+            &format!("{} · Pulso", asset.name),
+            &description,
+            &format!("assets/{}.html", asset.id),
+            "../",
+        ),
+        name: asset.name.clone(),
+        ticker: asset.ticker.clone(),
+        kind: asset.kind.label().replace('_', " "),
+        date,
+        close,
+        day: if asset.is_level() {
+            Cell::plain(String::new())
+        } else {
+            Cell::signed(asset.returns.day)
+        },
+        stale: asset.stale,
+        unusual,
+        is_level: asset.is_level(),
+        level_percentile: or_na(asset.level_percentile.map(|p| format_number(p, 0))),
+        returns,
+        risk,
+        drawdown,
+        price_chart: price_chart(item),
+        drawdown_chart: if asset.is_level() {
+            String::new()
+        } else {
+            drawdown_chart(item)
+        },
+    }
+}
+
+// --- Charts --------------------------------------------------------------------
+
+/// Sessions in the home-page sparkline: about 3 months.
+const SPARK_SESSIONS: usize = 63;
+/// Years shown in the price chart and in the drawdown chart.
+const PRICE_CHART_YEARS: usize = 2;
+const DRAWDOWN_CHART_YEARS: usize = 10;
+/// More points than this are reduced (one per horizontal SVG unit is plenty).
+const MAX_CHART_POINTS: usize = 720;
+
+fn sparkline(item: &AnalyzedAsset) -> String {
+    let closes = item.series.closes();
+    let window = &closes[closes.len().saturating_sub(SPARK_SESSIONS)..];
+    match (window.first(), window.last()) {
+        (Some(first), Some(last)) => charts::sparkline(
+            window,
+            &format!(
+                "{}, last 3 months: from {} to {}",
+                item.metrics.name,
+                format_price(*first),
+                format_price(*last)
+            ),
+        ),
+        _ => String::new(),
+    }
+}
+
+fn price_chart(item: &AnalyzedAsset) -> String {
+    let asset = &item.metrics;
+    let (dates, closes) = (item.series.dates(), item.series.closes());
+    let sessions = PRICE_CHART_YEARS * asset.days_per_year as usize;
+    let start = closes.len().saturating_sub(sessions);
+    let (Some(first), Some(last)) = (dates.get(start), dates.last()) else {
+        return String::new();
+    };
+
+    let price: Vec<Option<f64>> = closes[start..].iter().map(|&c| Some(c)).collect();
+    let (low, high) = closes[start..]
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &c| {
+            (lo.min(c), hi.max(c))
+        });
+    let range = format!(
+        "from {} to {} (low {}, high {})",
+        format_date(*first),
+        format_date(*last),
+        format_price(low),
+        format_price(high)
+    );
+
+    if asset.is_level() {
+        return charts::line_chart(
+            "price",
+            &dates[start..],
+            &[Line {
+                values: &price,
+                class: "line-price",
+            }],
+            &format!(
+                "{}: level over the last {PRICE_CHART_YEARS} years",
+                asset.name
+            ),
+            &format!("Daily closes {range}."),
+        );
+    }
+
+    // Averages are computed on the full history, then cut to the window,
+    // so the 200-session line is defined from the first day of the chart.
+    let sma_short = metrics::moving_average_series(closes, SMA_SHORT);
+    let sma_long = metrics::moving_average_series(closes, SMA_LONG);
+    charts::line_chart(
+        "price",
+        &dates[start..],
+        &[
+            Line {
+                values: &sma_long[start..],
+                class: "line-ma-long",
+            },
+            Line {
+                values: &sma_short[start..],
+                class: "line-ma-short",
+            },
+            Line {
+                values: &price,
+                class: "line-price",
+            },
+        ],
+        &format!(
+            "{}: price and moving averages over the last {PRICE_CHART_YEARS} years",
+            asset.name
+        ),
+        &format!(
+            "Daily closes {range}, with the {SMA_SHORT}-session (dashed) and {SMA_LONG}-session averages."
+        ),
+    )
+}
+
+fn drawdown_chart(item: &AnalyzedAsset) -> String {
+    let asset = &item.metrics;
+    let (dates, closes) = (item.series.dates(), item.series.closes());
+    // Drawdown is measured against the all-time high, so compute it on the
+    // full history and only then keep the last years.
+    let drawdowns = metrics::drawdown_series(closes);
+    let sessions = DRAWDOWN_CHART_YEARS * asset.days_per_year as usize;
+    let start = drawdowns.len().saturating_sub(sessions);
+    let (chart_dates, values) =
+        charts::downsample_min(&dates[start..], &drawdowns[start..], MAX_CHART_POINTS);
+
+    let deepest = values
+        .iter()
+        .zip(&chart_dates)
+        .min_by(|a, b| a.0.total_cmp(b.0))
+        .map(|(v, d)| format!("{} on {}", format_signed_percent(*v, 1), format_date(*d)))
+        .unwrap_or_default();
+    let years = (dates.len() - start) / asset.days_per_year as usize;
+    charts::area_chart(
+        "drawdown",
+        &chart_dates,
+        &values,
+        &format!("{}: drawdown over the last {years} years", asset.name),
+        &format!(
+            "Distance from the all-time high. Deepest point in this period: {deepest}. Today: {}.",
+            or_na(asset.drawdown.map(|d| format_signed_percent(d.current, 1)))
+        ),
+    )
+}
+
+fn write(path: &Path, contents: impl AsRef<[u8]>) -> Result<(), SiteError> {
+    let io_error = |source| SiteError::Io {
+        path: path.to_path_buf(),
+        source,
+    };
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(io_error)?;
+    }
+    fs::write(path, contents).map_err(io_error)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::analysis::analyze;
+    use crate::config::Config;
+    use crate::data::Series;
+    use chrono::NaiveDate;
+
+    const DISCLAIMER: &str = "Educational and informational content. It does not constitute \
+                              investment advice or a recommendation. Data may contain errors or delays.";
+
+    fn sample_assets() -> Vec<AnalyzedAsset> {
+        let text = "[[asset]]\nid = \"up\"\nname = \"Rising <Index>\"\nticker = \"^UP\"\nkind = \"index\"\n\
+                    [[asset]]\nid = \"vix\"\nname = \"VIX\"\nticker = \"^VIX\"\nkind = \"level_indicator\"\n";
+        let config: Config = toml::from_str(text).unwrap();
+        let start = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
+        let dates: Vec<NaiveDate> = (0..400).map(|i| start + chrono::Days::new(i)).collect();
+        let closes: Vec<f64> = (0..400)
+            .map(|i| 100.0 + i as f64 * 0.1 + (i % 3) as f64)
+            .collect();
+        let series = Series::new(dates, closes).unwrap();
+        config
+            .assets
+            .iter()
+            .map(|a| AnalyzedAsset {
+                metrics: analyze(a, &series, a.id == "vix"),
+                series: Series::new(series.dates().to_vec(), series.closes().to_vec()).unwrap(),
+            })
+            .collect()
+    }
+
+    fn build(dir_name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("pulso-site-{dir_name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let assets = sample_assets();
+        let metrics: Vec<AssetMetrics> = assets.iter().map(|a| a.metrics.clone()).collect();
+        let regime = crate::regime::assess(&metrics);
+        let summary = crate::summary::summarize(&metrics, &regime, None);
+        let correlations = crate::analysis::correlations(&assets);
+        let input = SiteInput {
+            assets: &assets,
+            regime: &regime,
+            summary: &summary,
+            correlations: &correlations,
+            source: "Test Source",
+            updated_at: "2026-11-27T22:31:00Z".parse().unwrap(),
+            build_id: "abc1234",
+            base_url: DEFAULT_BASE_URL,
+        };
+        build_site(&dir, &input).unwrap();
+        dir
+    }
+
+    fn read(dir: &Path, page: &str) -> String {
+        fs::read_to_string(dir.join(page)).unwrap()
+    }
+
+    const PAGES: [&str; 4] = [
+        "index.html",
+        "methodology.html",
+        "assets/up.html",
+        "assets/vix.html",
+    ];
 
     #[test]
-    fn coming_soon_is_stamped_with_build_id() {
-        let html = render_coming_soon("abc1234");
-        assert!(html.contains("<code>abc1234</code>"));
-        assert!(!html.contains("{{BUILD_ID}}"));
+    fn every_page_has_disclaimer_source_and_update_time() {
+        let dir = build("footer");
+        for page in PAGES {
+            let html = read(&dir, page);
+            assert!(html.contains(DISCLAIMER), "{page} lacks the disclaimer");
+            assert!(
+                html.contains("Data: Test Source"),
+                "{page} lacks the source"
+            );
+            assert!(
+                html.contains("Last updated Nov 27, 2026, 22:31 UTC"),
+                "{page}"
+            );
+        }
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
-    fn coming_soon_includes_disclaimer() {
-        let html = render_coming_soon("local");
-        assert!(html.contains(
-            "Educational and informational content. It does not constitute investment \
-             advice or a recommendation. Data may contain errors or delays."
-        ));
+    fn links_are_relative_to_each_page() {
+        let dir = build("links");
+        let index = read(&dir, "index.html");
+        assert!(index.contains(r#"href="assets/up.html""#));
+        assert!(index.contains(r#"href="style.css""#));
+        let asset = read(&dir, "assets/up.html");
+        assert!(asset.contains(r#"href="../style.css""#));
+        assert!(asset.contains(r#"href="../index.html""#));
+        // No root-absolute links: the site lives under a sub-path.
+        for page in PAGES {
+            assert!(!read(&dir, page).contains(r#"href="/"#), "{page}");
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn names_are_html_escaped() {
+        let dir = build("escape");
+        let index = read(&dir, "index.html");
+        assert!(index.contains("Rising &#60;Index&#62;"));
+        assert!(!index.contains("Rising <Index>"));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn stale_asset_is_flagged() {
+        let dir = build("stale");
+        assert!(read(&dir, "index.html").contains("Stale data"));
+        assert!(read(&dir, "assets/vix.html").contains("The last update of this asset failed"));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn pages_include_charts() {
+        let dir = build("charts");
+        let index = read(&dir, "index.html");
+        assert_eq!(index.matches(r#"class="sparkline""#).count(), 2);
+        let asset = read(&dir, "assets/up.html");
+        assert!(asset.contains(r#"class="line-ma-long""#));
+        assert!(asset.contains(r#"class="area-dd""#));
+        let vix = read(&dir, "assets/vix.html");
+        assert!(vix.contains(r#"class="line-price""#));
+        assert!(!vix.contains(r#"class="area-dd""#)); // no drawdown for a level
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn writes_static_files() {
+        let dir = build("static");
+        assert!(dir.join("style.css").exists());
+        assert!(dir.join("favicon.svg").exists());
+        let png = fs::read(dir.join("og-image.png")).unwrap();
+        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n"); // PNG signature
+        let sitemap = read(&dir, "sitemap.xml");
+        assert!(sitemap.contains("<loc>https://francfer-art.github.io/Pulso/assets/up.html</loc>"));
+        assert!(
+            read(&dir, "robots.txt")
+                .contains("Sitemap: https://francfer-art.github.io/Pulso/sitemap.xml")
+        );
+        // The 404 page can be served from any path, so its links are absolute.
+        assert!(
+            read(&dir, "404.html")
+                .contains(r#"href="https://francfer-art.github.io/Pulso/style.css""#)
+        );
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

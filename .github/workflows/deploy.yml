@@ -1,34 +1,67 @@
 # Builds the site with Rust and deploys public/ to GitHub Pages.
+#
+# - Every weekday after the US close (and when run by hand), it downloads the
+#   new prices (`pulso run`), commits data/ if it changed, and deploys.
+# - On every push to main, it only rebuilds the site from the committed data
+#   (`pulso build`, no network) and deploys.
+#
 # Only the contents of public/ are published: the rest of the repository
 # (source code, data, docs) is never reachable from the site's URL.
-# The daily schedule and the data update step will be added in Phase 7.
 name: Deploy site
 
 on:
+  schedule:
+    - cron: "30 22 * * 1-5" # 22:30 UTC, Monday to Friday
+  workflow_dispatch:
   push:
     branches: [main]
-  workflow_dispatch:
-
-# Minimum permissions: read the repo, publish to Pages.
-permissions:
-  contents: read
-  pages: write
-  id-token: write
 
 # Never run two deployments at once; let an in-progress one finish.
 concurrency:
   group: pages
   cancel-in-progress: false
 
+env:
+  # Public address of the site. Set the repository variable SITE_URL (Settings >
+  # Secrets and variables > Actions > Variables) when a custom domain is used.
+  SITE_URL: ${{ vars.SITE_URL || 'https://francfer-art.github.io/Pulso/' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # commit the updated data/
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Generate site
-        run: cargo run --release
+
+      - name: Download new prices and build the site
+        if: github.event_name != 'push'
+        run: cargo run --release -- run --base-url "$SITE_URL"
+
+      - name: Build the site from committed data
+        if: github.event_name == 'push'
+        run: cargo run --release -- build --base-url "$SITE_URL"
+
+      - name: Commit updated data
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --staged --quiet; then
+            echo "No data changes."
+            exit 0
+          fi
+          git commit -m "Update market data ($(date -u +%Y-%m-%d))"
+          # main may have moved while the job ran: rebase and retry a few times.
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((attempt * 10))
+          done
+          exit 1
+
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -37,9 +70,29 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+      # Optional: only runs once a custom domain is behind Cloudflare and both
+      # secrets exist. It clears Cloudflare's cache so visitors get today's page.
+      - name: Purge Cloudflare cache
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ZONE_ID" ]; then
+            echo "Cloudflare not configured; skipping."
+            exit 0
+          fi
+          curl --fail --silent --show-error -X POST \
+            "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/purge_cache" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}'

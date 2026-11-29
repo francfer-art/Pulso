@@ -8,6 +8,7 @@
 #   kind          index | commodity | fixed_income | currency | crypto | level_indicator
 #   days_per_year Optional. Trading days per year, used to annualize volatility.
 #                 Defaults to 365 for crypto and 252 for everything else.
+#   short_name    Optional. Shorter name for chart labels. Defaults to name.
 #
 # A level_indicator (like the VIX) is shown as a value and a percentile only:
 # no returns or drawdown are computed on it.
@@ -45,6 +46,7 @@ kind = "commodity"
 [[asset]]
 id = "ust_long"
 name = "US long-term Treasuries (TLT)"
+short_name = "Treasuries"
 ticker = "TLT"
 kind = "fixed_income"
 

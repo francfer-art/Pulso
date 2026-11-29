@@ -1,0 +1,6 @@
+The overall regime moved from Normal to Stressed since the previous update.
+Alpha Index moved +3.5% on Nov 20, 2026, a 3.8-sigma move compared with a typical day of the last year.
+Gamma Coin volatility is at the 96th percentile of the last 10 years.
+Overall, the market regime is Stressed: 1 of 3 risk assets is above its 200-session average, the median volatility percentile is 80 and the VIX is at its 100th percentile.
+The deepest drawdown belongs to Gamma Coin, 71.9% below its all-time high.
+Closest to its all-time high: Metal, 3.2% below it.

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+    <p class="breadcrumb"><a href="../index.html">Overview</a> / {{ name }}</p>
+    <section class="intro">
+      <h1>{{ name }}</h1>
+      <p class="lead">
+        <span class="price">{{ close }}</span>
+{% if !day.text.is_empty() %}        <span class="{{ day.class }}">{{ day.text }} today</span>
+{% endif %}        <span class="sub">Close of {{ date }} · {{ ticker }} · {{ kind }}</span>
+      </p>
+{% if stale %}      <p class="alert">The last update of this asset failed. The figures below may be out of date.</p>
+{% endif %}{% if !unusual.is_empty() %}      <p class="alert alert-info">{{ unusual }}</p>
+{% endif %}    </section>
+
+{% if is_level %}
+    <section aria-labelledby="level-title">
+      <h2 id="level-title">Level</h2>
+{% if !price_chart.is_empty() %}      <figure class="chart">{{ price_chart|safe }}</figure>
+{% endif %}
+      <dl class="stats">
+        <div><dt>Current level</dt><dd>{{ close }}</dd></div>
+        <div><dt>Percentile (last 10 years)</dt><dd>{{ level_percentile }}</dd></div>
+      </dl>
+      <p class="note">The VIX measures the volatility that S&amp;P 500 options imply for the next 30 days. It is a level, not a price, so returns and drawdowns are not computed. A percentile of 80 means today's level is higher than on 80% of the days in the last 10 years.</p>
+    </section>
+{% else %}
+{% if !price_chart.is_empty() %}    <section aria-labelledby="price-title">
+      <h2 id="price-title">Price</h2>
+      <figure class="chart">
+        {{ price_chart|safe }}
+        <figcaption class="legend"><span><i class="l-price"></i>Daily close</span><span><i class="l-ma-short"></i>50-session average</span><span><i class="l-ma-long"></i>200-session average</span></figcaption>
+      </figure>
+    </section>
+
+{% endif %}    <section aria-labelledby="returns-title">
+      <h2 id="returns-title">Returns</h2>
+      <dl class="stats">
+{% for item in returns %}        <div><dt>{{ item.label }}</dt><dd class="{{ item.value.class }}">{{ item.value.text }}</dd></div>
+{% endfor %}      </dl>
+    </section>
+
+    <section aria-labelledby="risk-title">
+      <h2 id="risk-title">Volatility and trend</h2>
+      <dl class="stats">
+{% for item in risk %}        <div><dt>{{ item.label }}</dt><dd class="{{ item.value.class }}">{{ item.value.text }}</dd></div>
+{% endfor %}      </dl>
+    </section>
+
+    <section aria-labelledby="drawdown-title">
+      <h2 id="drawdown-title">Drawdown</h2>
+{% if !drawdown_chart.is_empty() %}      <figure class="chart">{{ drawdown_chart|safe }}</figure>
+{% endif %}      <dl class="stats">
+{% for item in drawdown %}        <div><dt>{{ item.label }}</dt><dd class="{{ item.value.class }}">{{ item.value.text }}</dd></div>
+{% endfor %}      </dl>
+    </section>
+{% endif %}
+{% endblock %}

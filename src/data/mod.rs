@@ -1,9 +1,10 @@
 //! Price data: the `Series` type, CSV reading and writing, validation and
 //! date alignment between assets.
 
-mod source;
-mod yahoo;
+pub mod source;
+pub mod yahoo;
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::fs::{self, File};
 use std::io::Read;
@@ -43,6 +44,29 @@ impl Series {
     pub fn closes(&self) -> &[f64] {
         &self.closes
     }
+
+    /// Number of closes.
+    pub fn len(&self) -> usize {
+        self.closes.len()
+    }
+
+    /// True if the series has no closes.
+    pub fn is_empty(&self) -> bool {
+        self.closes.is_empty()
+    }
+
+    /// The most recent date and close, or `None` for an empty series.
+    pub fn last(&self) -> Option<(NaiveDate, f64)> {
+        Some((*self.dates.last()?, *self.closes.last()?))
+    }
+
+    /// An empty series.
+    pub fn empty() -> Series {
+        Series {
+            dates: Vec::new(),
+            closes: Vec::new(),
+        }
+    }
 }
 
 /// Everything that can go wrong while loading price data.
@@ -63,6 +87,12 @@ pub enum DataError {
     BadClose { line: usize, value: String },
     /// `dates` and `closes` have different lengths.
     LengthMismatch { dates: usize, closes: usize },
+    /// A date is earlier than the one before it.
+    NotSorted { date: NaiveDate },
+    /// The same date appears twice.
+    DuplicateDate { date: NaiveDate },
+    /// A close is zero or negative.
+    NonPositiveClose { date: NaiveDate, value: f64 },
 }
 
 impl fmt::Display for DataError {
@@ -84,6 +114,11 @@ impl fmt::Display for DataError {
             DataError::LengthMismatch { dates, closes } => {
                 write!(f, "{dates} dates but {closes} closes")
             }
+            DataError::NotSorted { date } => write!(f, "{date} is out of order"),
+            DataError::DuplicateDate { date } => write!(f, "{date} appears more than once"),
+            DataError::NonPositiveClose { date, value } => {
+                write!(f, "{date}: close {value} is not positive")
+            }
         }
     }
 }
@@ -95,25 +130,6 @@ impl From<csv::Error> for DataError {
     fn from(err: csv::Error) -> DataError {
         DataError::Csv(err)
     }
-}
-
-/// Lists the `.csv` files directly inside `dir`, sorted by name.
-pub fn list_csv_files(dir: &Path) -> Result<Vec<PathBuf>, DataError> {
-    // A closure reused for both possible I/O errors below.
-    let io_error = |source: std::io::Error| DataError::Io {
-        path: dir.to_path_buf(),
-        source,
-    };
-
-    let mut files = Vec::new();
-    for entry in fs::read_dir(dir).map_err(io_error)? {
-        let path = entry.map_err(io_error)?.path();
-        if path.extension().is_some_and(|ext| ext == "csv") {
-            files.push(path);
-        }
-    }
-    files.sort(); // read_dir returns entries in no particular order
-    Ok(files)
 }
 
 /// Reads a `date,close` CSV file into a [`Series`].
@@ -174,11 +190,120 @@ fn parse_csv(input: impl Read) -> Result<Series, DataError> {
     Series::new(dates, closes)
 }
 
+/// A daily move larger than [`SUSPICIOUS_JUMP`], possibly a data error.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Jump {
+    pub date: NaiveDate,
+    /// Simple return from the previous close, e.g. `0.31` for +31%.
+    pub change: f64,
+}
+
+/// Daily moves above this size (25%) are logged as possible data errors.
+pub const SUSPICIOUS_JUMP: f64 = 0.25;
+
+/// Checks that a series is usable: dates strictly increasing (sorted, no
+/// duplicates) and every close positive. Returns the suspicious jumps, which
+/// are not errors (markets do crash) but deserve a warning in the log.
+pub fn validate(series: &Series) -> Result<Vec<Jump>, DataError> {
+    let mut jumps = Vec::new();
+    for i in 0..series.len() {
+        let (date, close) = (series.dates[i], series.closes[i]);
+        if close <= 0.0 {
+            return Err(DataError::NonPositiveClose { date, value: close });
+        }
+        if i == 0 {
+            continue;
+        }
+        let previous = series.dates[i - 1];
+        if date == previous {
+            return Err(DataError::DuplicateDate { date });
+        }
+        if date < previous {
+            return Err(DataError::NotSorted { date });
+        }
+        let change = close / series.closes[i - 1] - 1.0;
+        if change.abs() > SUSPICIOUS_JUMP {
+            jumps.push(Jump { date, change });
+        }
+    }
+    Ok(jumps)
+}
+
+/// Combines the stored history with freshly downloaded data. When both have
+/// the same date, the new value wins (providers sometimes correct the last
+/// few closes). The result is sorted by date.
+pub fn merge(old: &Series, new: &Series) -> Series {
+    // A BTreeMap keeps its keys sorted, so it sorts and deduplicates for us.
+    let mut by_date: BTreeMap<NaiveDate, f64> = BTreeMap::new();
+    for (&date, &close) in old.dates.iter().zip(&old.closes) {
+        by_date.insert(date, close);
+    }
+    for (&date, &close) in new.dates.iter().zip(&new.closes) {
+        by_date.insert(date, close);
+    }
+    Series {
+        dates: by_date.keys().copied().collect(),
+        closes: by_date.values().copied().collect(),
+    }
+}
+
+/// Writes a series as a `date,close` CSV file.
+///
+/// The text goes to a temporary file first and is then renamed over the
+/// target, so a crash halfway never leaves a half-written history behind.
+pub fn write_csv(path: &Path, series: &Series) -> Result<(), DataError> {
+    let io_error = |source: std::io::Error| DataError::Io {
+        path: path.to_path_buf(),
+        source,
+    };
+
+    let mut text = String::with_capacity(16 + series.len() * 20);
+    text.push_str("date,close\n");
+    for (date, close) in series.dates.iter().zip(&series.closes) {
+        // `{}` prints the shortest text that reads back as exactly the same f64.
+        text.push_str(&format!("{date},{close}\n"));
+    }
+
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(io_error)?;
+    }
+    let temporary = path.with_extension("csv.tmp");
+    fs::write(&temporary, text).map_err(io_error)?;
+    fs::rename(&temporary, path).map_err(io_error)?;
+    Ok(())
+}
+
+/// Keeps only the dates present in every series, so assets that trade on
+/// different holidays can be compared day by day. Returns the common dates
+/// and, for each input series, its closes on those dates.
+pub fn align(series: &[&Series]) -> (Vec<NaiveDate>, Vec<Vec<f64>>) {
+    let Some((first, rest)) = series.split_first() else {
+        return (Vec::new(), Vec::new());
+    };
+
+    // Start from the first series' dates and drop any date another one lacks.
+    let mut common: Vec<NaiveDate> = first.dates.clone();
+    for other in rest {
+        common.retain(|date| other.dates.binary_search(date).is_ok());
+    }
+
+    let closes = series
+        .iter()
+        .map(|s| {
+            common
+                .iter()
+                .filter_map(|date| s.dates.binary_search(date).ok())
+                .map(|i| s.closes[i])
+                .collect()
+        })
+        .collect();
+    (common, closes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const FIXTURES_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
     const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/sample.csv");
 
     fn date(text: &str) -> NaiveDate {
@@ -194,22 +319,6 @@ mod tests {
         assert_eq!(series.closes()[0], 100.0);
         assert_eq!(series.dates()[9], date("2026-01-15"));
         assert_eq!(series.closes()[9], 106.1);
-    }
-
-    #[test]
-    fn lists_fixture_files_sorted() {
-        let files = list_csv_files(Path::new(FIXTURES_DIR)).unwrap();
-        let names: Vec<&str> = files
-            .iter()
-            .filter_map(|path| path.file_name()?.to_str())
-            .collect();
-        assert_eq!(names, ["falling.csv", "sample.csv"]);
-    }
-
-    #[test]
-    fn listing_missing_folder_is_io_error() {
-        let err = list_csv_files(Path::new("does/not/exist")).unwrap_err();
-        assert!(matches!(err, DataError::Io { .. }));
     }
 
     #[test]
@@ -271,6 +380,113 @@ mod tests {
                 closes: 0
             }
         ));
+    }
+
+    fn series(rows: &[(&str, f64)]) -> Series {
+        let dates = rows.iter().map(|(d, _)| date(d)).collect();
+        let closes = rows.iter().map(|(_, c)| *c).collect();
+        Series::new(dates, closes).unwrap()
+    }
+
+    #[test]
+    fn validate_accepts_fixture() {
+        let fixture = read_csv(Path::new(FIXTURE)).unwrap();
+        assert_eq!(validate(&fixture).unwrap(), []);
+    }
+
+    #[test]
+    fn validate_rejects_duplicates_unsorted_and_non_positive() {
+        let dup = series(&[("2026-01-02", 1.0), ("2026-01-02", 2.0)]);
+        assert!(matches!(
+            validate(&dup),
+            Err(DataError::DuplicateDate { .. })
+        ));
+
+        let unsorted = series(&[("2026-01-05", 1.0), ("2026-01-02", 2.0)]);
+        assert!(matches!(
+            validate(&unsorted),
+            Err(DataError::NotSorted { .. })
+        ));
+
+        let zero = series(&[("2026-01-02", 1.0), ("2026-01-05", 0.0)]);
+        assert!(matches!(
+            validate(&zero),
+            Err(DataError::NonPositiveClose { .. })
+        ));
+    }
+
+    #[test]
+    fn validate_reports_big_jumps() {
+        // +30% then -50%: both above 25%. +10% is not.
+        let s = series(&[
+            ("2026-01-02", 100.0),
+            ("2026-01-05", 130.0),
+            ("2026-01-06", 65.0),
+            ("2026-01-07", 71.5),
+        ]);
+        let jumps = validate(&s).unwrap();
+        assert_eq!(jumps.len(), 2);
+        assert_eq!(jumps[0].date, date("2026-01-05"));
+        assert!((jumps[0].change - 0.30).abs() < 1e-12);
+        assert!((jumps[1].change + 0.50).abs() < 1e-12);
+    }
+
+    #[test]
+    fn merge_appends_and_new_values_win() {
+        let old = series(&[("2026-01-02", 1.0), ("2026-01-05", 2.0)]);
+        let new = series(&[("2026-01-05", 2.5), ("2026-01-06", 3.0)]);
+        let merged = merge(&old, &new);
+        assert_eq!(
+            merged.dates(),
+            [date("2026-01-02"), date("2026-01-05"), date("2026-01-06")]
+        );
+        assert_eq!(merged.closes(), [1.0, 2.5, 3.0]);
+    }
+
+    #[test]
+    fn merge_with_empty() {
+        let old = series(&[("2026-01-02", 1.0)]);
+        assert_eq!(merge(&old, &Series::empty()).closes(), [1.0]);
+        assert_eq!(merge(&Series::empty(), &old).closes(), [1.0]);
+    }
+
+    #[test]
+    fn write_then_read_round_trips() {
+        let dir = std::env::temp_dir().join(format!("pulso-test-{}", std::process::id()));
+        let path = dir.join("prices").join("roundtrip.csv");
+        let original = series(&[("2026-01-02", 7297.490234375), ("2026-01-05", 0.1)]);
+
+        write_csv(&path, &original).unwrap();
+        let back = read_csv(&path).unwrap();
+        assert_eq!(back.dates(), original.dates());
+        assert_eq!(back.closes(), original.closes()); // exact, not approximate
+        assert!(!path.with_extension("csv.tmp").exists());
+
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn align_keeps_common_dates() {
+        // Different holidays: a lacks Jan 6, b lacks Jan 5.
+        let a = series(&[
+            ("2026-01-02", 1.0),
+            ("2026-01-05", 2.0),
+            ("2026-01-07", 3.0),
+        ]);
+        let b = series(&[
+            ("2026-01-02", 10.0),
+            ("2026-01-06", 20.0),
+            ("2026-01-07", 30.0),
+        ]);
+        let (dates, closes) = align(&[&a, &b]);
+        assert_eq!(dates, [date("2026-01-02"), date("2026-01-07")]);
+        assert_eq!(closes, [vec![1.0, 3.0], vec![10.0, 30.0]]);
+    }
+
+    #[test]
+    fn align_of_nothing_is_empty() {
+        let (dates, closes) = align(&[]);
+        assert!(dates.is_empty() && closes.is_empty());
     }
 
     #[test]

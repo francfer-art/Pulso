@@ -1,1 +1,656 @@
 //! Hand-written SVG charts: sparkline, line, area, heatmap and regime gauge.
+//!
+//! An SVG image is just text: lines, rectangles and polylines with
+//! coordinates. Every function here takes numbers and returns a `String`
+//! with an `<svg>` element, ready to be inlined in a page. Colors come from
+//! CSS classes (see `static/style.css`), so charts follow the light/dark theme.
+//! Each chart has a `<title>` and `<desc>` for screen readers.
+
+use std::fmt::Write;
+
+use chrono::NaiveDate;
+
+use crate::format::{format_number, format_percent};
+
+/// Size of the line and area charts, in SVG units (scaled to the page width).
+const WIDTH: f64 = 720.0;
+const HEIGHT: f64 = 300.0;
+const MARGIN_LEFT: f64 = 64.0;
+const MARGIN_RIGHT: f64 = 12.0;
+const MARGIN_TOP: f64 = 12.0;
+const MARGIN_BOTTOM: f64 = 30.0;
+
+/// Escapes text for use inside SVG/XML: `S&P 500` → `S&amp;P 500`.
+pub fn escape_xml(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// "Nice" axis ticks that cover `[min, max]`: multiples of 1, 2, 2.5 or 5
+/// times a power of ten, about `count` of them. The first tick is at or
+/// below `min` and the last at or above `max`, so every value has a label
+/// around it.
+pub fn nice_ticks(min: f64, max: f64, count: usize) -> Vec<f64> {
+    if !min.is_finite() || !max.is_finite() || count == 0 {
+        return Vec::new();
+    }
+    if max <= min {
+        return vec![min];
+    }
+    let raw_step = (max - min) / count as f64;
+    let magnitude = 10f64.powf(raw_step.log10().floor());
+    let step = [1.0, 2.0, 2.5, 5.0, 10.0]
+        .iter()
+        .map(|m| m * magnitude)
+        .find(|&s| s >= raw_step)
+        .unwrap_or(10.0 * magnitude);
+
+    let first = (min / step).floor() as i64;
+    let last = (max / step).ceil() as i64;
+    // Round away floating-point noise such as -0.6000000000000001.
+    (first..=last)
+        .map(|k| (k as f64 * step * 1e9).round() / 1e9)
+        .collect()
+}
+
+/// Decimals needed to tell ticks `step` apart: 0 for 100, 1 for 2.5, 2 for 0.05...
+fn decimals_for_step(step: f64) -> usize {
+    let mut decimals = 0;
+    let mut scaled = step;
+    while decimals < 6 && (scaled - scaled.round()).abs() > 1e-9 {
+        scaled *= 10.0;
+        decimals += 1;
+    }
+    decimals
+}
+
+/// Maps data to SVG coordinates inside the plot area.
+struct Frame {
+    count: usize,
+    min: f64,
+    max: f64,
+}
+
+impl Frame {
+    fn x(&self, index: usize) -> f64 {
+        let plot = WIDTH - MARGIN_LEFT - MARGIN_RIGHT;
+        if self.count < 2 {
+            return MARGIN_LEFT + plot / 2.0;
+        }
+        MARGIN_LEFT + plot * index as f64 / (self.count - 1) as f64
+    }
+
+    fn y(&self, value: f64) -> f64 {
+        let plot = HEIGHT - MARGIN_TOP - MARGIN_BOTTOM;
+        if self.max <= self.min {
+            return MARGIN_TOP + plot / 2.0;
+        }
+        MARGIN_TOP + plot * (self.max - value) / (self.max - self.min)
+    }
+}
+
+/// Opening tag, title and description shared by every chart.
+fn open_svg(out: &mut String, id: &str, width: f64, height: f64, title: &str, description: &str) {
+    let _ = write!(
+        out,
+        r#"<svg viewBox="0 0 {width} {height}" role="img" aria-labelledby="{id}-title {id}-desc" xmlns="http://www.w3.org/2000/svg"><title id="{id}-title">{}</title><desc id="{id}-desc">{}</desc>"#,
+        escape_xml(title),
+        escape_xml(description)
+    );
+}
+
+/// Horizontal grid lines with labels on the left, and up to four date
+/// labels along the bottom.
+fn axes(
+    out: &mut String,
+    frame: &Frame,
+    dates: &[NaiveDate],
+    ticks: &[f64],
+    label: impl Fn(f64) -> String,
+) {
+    for &tick in ticks {
+        let y = frame.y(tick);
+        let _ = write!(
+            out,
+            r#"<line class="grid" x1="{MARGIN_LEFT}" x2="{:.1}" y1="{y:.1}" y2="{y:.1}"/><text class="axis-label" x="{:.1}" y="{:.1}" text-anchor="end">{}</text>"#,
+            WIDTH - MARGIN_RIGHT,
+            MARGIN_LEFT - 8.0,
+            y + 4.0,
+            escape_xml(&label(tick))
+        );
+    }
+    if dates.len() < 2 {
+        return;
+    }
+    let last = dates.len() - 1;
+    for k in 0..4 {
+        let index = last * k / 3;
+        let anchor = match k {
+            0 => "start",
+            3 => "end",
+            _ => "middle",
+        };
+        let _ = write!(
+            out,
+            r#"<text class="axis-label" x="{:.1}" y="{:.1}" text-anchor="{anchor}">{}</text>"#,
+            frame.x(index),
+            HEIGHT - 8.0,
+            dates[index].format("%b %Y")
+        );
+    }
+}
+
+/// Polylines for a series with gaps: a new segment starts after each `None`.
+fn polylines(out: &mut String, frame: &Frame, values: &[Option<f64>], class: &str) {
+    let mut points = String::new();
+    let flush = |points: &mut String, out: &mut String| {
+        if !points.is_empty() {
+            let _ = write!(
+                out,
+                r#"<polyline class="{class}" points="{}"/>"#,
+                points.trim_end()
+            );
+            points.clear();
+        }
+    };
+    for (i, value) in values.iter().enumerate() {
+        match value {
+            Some(v) if v.is_finite() => {
+                let _ = write!(points, "{:.1},{:.1} ", frame.x(i), frame.y(*v));
+            }
+            _ => flush(&mut points, out),
+        }
+    }
+    flush(&mut points, out);
+}
+
+/// Tiny trend line for a table cell, without axes. Empty with < 2 points.
+pub fn sparkline(values: &[f64], description: &str) -> String {
+    const W: f64 = 120.0;
+    const H: f64 = 32.0;
+    const PAD: f64 = 3.0;
+    let finite: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
+    if finite.len() < 2 {
+        return String::new();
+    }
+    let min = finite.iter().copied().fold(f64::INFINITY, f64::min);
+    let max = finite.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let x = |i: usize| PAD + (W - 2.0 * PAD) * i as f64 / (finite.len() - 1) as f64;
+    let y = |v: f64| {
+        if max > min {
+            PAD + (H - 2.0 * PAD) * (max - v) / (max - min)
+        } else {
+            H / 2.0
+        }
+    };
+
+    let mut points = String::new();
+    for (i, &v) in finite.iter().enumerate() {
+        let _ = write!(points, "{:.1},{:.1} ", x(i), y(v));
+    }
+    let last = finite.len() - 1;
+    format!(
+        r#"<svg class="sparkline" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="{}" xmlns="http://www.w3.org/2000/svg"><polyline class="spark-line" points="{}"/><circle class="spark-dot" cx="{:.1}" cy="{:.1}" r="2.5"/></svg>"#,
+        escape_xml(description),
+        points.trim_end(),
+        x(last),
+        y(finite[last])
+    )
+}
+
+/// One series of a [`line_chart`].
+pub struct Line<'a> {
+    /// One value per date; `None` where the series is not defined yet
+    /// (e.g. the first 199 sessions of a 200-session average).
+    pub values: &'a [Option<f64>],
+    /// CSS class that sets the color and dash pattern.
+    pub class: &'static str,
+}
+
+/// Line chart of one or more series over the same dates.
+pub fn line_chart(
+    id: &str,
+    dates: &[NaiveDate],
+    lines: &[Line],
+    title: &str,
+    description: &str,
+) -> String {
+    let all = lines
+        .iter()
+        .flat_map(|line| line.values.iter().flatten())
+        .copied()
+        .filter(|v| v.is_finite());
+    let (min, max) = all.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
+        (lo.min(v), hi.max(v))
+    });
+    if !min.is_finite() {
+        return String::new();
+    }
+    // A little headroom so lines don't touch the edges.
+    let pad = ((max - min) * 0.05).max(max.abs() * 1e-6);
+    let ticks = nice_ticks(min - pad, max + pad, 4);
+    let frame = Frame {
+        count: dates.len(),
+        min: ticks.first().copied().unwrap_or(min).min(min - pad),
+        max: ticks.last().copied().unwrap_or(max).max(max + pad),
+    };
+    let decimals = match ticks.as_slice() {
+        [a, b, ..] => decimals_for_step(b - a),
+        _ => 2,
+    };
+
+    let mut out = String::new();
+    open_svg(&mut out, id, WIDTH, HEIGHT, title, description);
+    axes(&mut out, &frame, dates, &ticks, |v| {
+        format_number(v, decimals)
+    });
+    for line in lines {
+        polylines(&mut out, &frame, line.values, line.class);
+    }
+    out.push_str("</svg>");
+    out
+}
+
+/// Area chart of values at or below zero (a drawdown), filled from 0 down.
+pub fn area_chart(
+    id: &str,
+    dates: &[NaiveDate],
+    values: &[f64],
+    title: &str,
+    description: &str,
+) -> String {
+    if values.len() < 2 || values.len() != dates.len() {
+        return String::new();
+    }
+    let lowest = values.iter().copied().fold(0.0, f64::min);
+    let ticks = nice_ticks(lowest, 0.0, 4);
+    let frame = Frame {
+        count: values.len(),
+        min: ticks.first().copied().unwrap_or(lowest).min(lowest),
+        max: 0.0,
+    };
+
+    let mut out = String::new();
+    open_svg(&mut out, id, WIDTH, HEIGHT, title, description);
+    axes(&mut out, &frame, dates, &ticks, |v| format_percent(v, 0));
+
+    let zero = frame.y(0.0);
+    let mut path = format!("M{:.1},{zero:.1}", frame.x(0));
+    for (i, &v) in values.iter().enumerate() {
+        let _ = write!(path, " L{:.1},{:.1}", frame.x(i), frame.y(v.min(0.0)));
+    }
+    let _ = write!(path, " L{:.1},{zero:.1} Z", frame.x(values.len() - 1));
+    let _ = write!(out, r#"<path class="area-dd" d="{path}"/></svg>"#);
+    out
+}
+
+/// Reduces a long series to about `max_points` by keeping the minimum of
+/// each bucket, so the deepest points of a drawdown are never lost.
+pub fn downsample_min(
+    dates: &[NaiveDate],
+    values: &[f64],
+    max_points: usize,
+) -> (Vec<NaiveDate>, Vec<f64>) {
+    let n = values.len().min(dates.len());
+    if n <= max_points || max_points == 0 {
+        return (dates[..n].to_vec(), values[..n].to_vec());
+    }
+    let mut out_dates = Vec::with_capacity(max_points);
+    let mut out_values = Vec::with_capacity(max_points);
+    for bucket in 0..max_points {
+        let start = bucket * n / max_points;
+        let end = ((bucket + 1) * n / max_points).max(start + 1);
+        let mut best = start;
+        for i in start..end {
+            if values[i] < values[best] {
+                best = i;
+            }
+        }
+        out_dates.push(dates[best]);
+        out_values.push(values[best]);
+    }
+    // Always end on the real last value, so the chart ends at today.
+    if out_dates.last() != Some(&dates[n - 1]) {
+        out_dates.push(dates[n - 1]);
+        out_values.push(values[n - 1]);
+    }
+    (out_dates, out_values)
+}
+
+/// Correlation heatmap. `values[i][j]` is the correlation between asset `i`
+/// and asset `j` (from -1 to 1); `changes[i][j]` its change versus a year
+/// ago. Each cell shows the number itself, so color is never the only cue.
+pub fn heatmap(
+    id: &str,
+    labels: &[String],
+    values: &[Vec<Option<f64>>],
+    changes: &[Vec<Option<f64>>],
+    title: &str,
+    description: &str,
+) -> String {
+    const CELL: f64 = 58.0;
+    const LABEL_WIDTH: f64 = 120.0;
+    const HEADER_HEIGHT: f64 = 110.0;
+    let n = labels.len();
+    if n == 0 {
+        return String::new();
+    }
+    let width = LABEL_WIDTH + CELL * n as f64 + 4.0;
+    let height = HEADER_HEIGHT + CELL * n as f64 + 4.0;
+
+    let mut out = String::new();
+    open_svg(&mut out, id, width, height, title, description);
+
+    // Column labels, rotated, and row labels on the left.
+    for (j, label) in labels.iter().enumerate() {
+        let x = LABEL_WIDTH + CELL * (j as f64 + 0.5);
+        let _ = write!(
+            out,
+            r#"<text class="heat-label" transform="translate({x:.1},{:.1}) rotate(-40)">{}</text>"#,
+            HEADER_HEIGHT - 8.0,
+            escape_xml(label)
+        );
+    }
+    for (i, label) in labels.iter().enumerate() {
+        let _ = write!(
+            out,
+            r#"<text class="heat-label" x="{:.1}" y="{:.1}" text-anchor="end">{}</text>"#,
+            LABEL_WIDTH - 8.0,
+            HEADER_HEIGHT + CELL * (i as f64 + 0.5) + 4.0,
+            escape_xml(label)
+        );
+    }
+
+    for i in 0..n {
+        for j in 0..n {
+            let x = LABEL_WIDTH + CELL * j as f64;
+            let y = HEADER_HEIGHT + CELL * i as f64;
+            let value = values.get(i).and_then(|row| row.get(j)).copied().flatten();
+            let change = changes.get(i).and_then(|row| row.get(j)).copied().flatten();
+            // Opacity grows with |r|; capped so the number on top stays readable.
+            let (style, text) = match value {
+                Some(r) => {
+                    let base = if r >= 0.0 { "--heat-pos" } else { "--heat-neg" };
+                    (
+                        format!(
+                            "fill: rgba(var({base}), {:.2})",
+                            0.08 + 0.55 * r.abs().min(1.0)
+                        ),
+                        format_number(r, 2),
+                    )
+                }
+                None => ("fill: transparent".to_string(), "n/a".to_string()),
+            };
+            let tooltip = match (value, change) {
+                _ if i == j => labels[i].clone(),
+                (Some(r), Some(c)) => format!(
+                    "{} / {}: {} ({} vs a year ago)",
+                    labels[i],
+                    labels[j],
+                    format_number(r, 2),
+                    if c >= 0.0 {
+                        format!("+{}", format_number(c, 2))
+                    } else {
+                        format_number(c, 2)
+                    }
+                ),
+                (Some(r), None) => {
+                    format!("{} / {}: {}", labels[i], labels[j], format_number(r, 2))
+                }
+                _ => format!("{} / {}: not enough data", labels[i], labels[j]),
+            };
+            let _ = write!(
+                out,
+                r#"<g><title>{}</title><rect x="{x:.1}" y="{y:.1}" width="{:.1}" height="{:.1}" rx="4" style="{style}"/><text class="heat-value" x="{:.1}" y="{:.1}" text-anchor="middle">{text}</text></g>"#,
+                escape_xml(&tooltip),
+                CELL - 3.0,
+                CELL - 3.0,
+                x + (CELL - 3.0) / 2.0,
+                y + (CELL - 3.0) / 2.0 + 4.5,
+            );
+        }
+    }
+    out.push_str("</svg>");
+    out
+}
+
+/// Semicircular gauge with four bands (Calm, Normal, Tense, Stressed) and
+/// a needle at `score`, from 0 to 3. Band edges are `thresholds`.
+pub fn regime_gauge(
+    id: &str,
+    score: Option<f64>,
+    thresholds: [f64; 3],
+    title: &str,
+    description: &str,
+) -> String {
+    const W: f64 = 240.0;
+    const H: f64 = 140.0;
+    const CX: f64 = 120.0;
+    const CY: f64 = 124.0;
+    const R_OUT: f64 = 104.0;
+    const R_IN: f64 = 72.0;
+    const MAX_SCORE: f64 = 3.0;
+
+    // Score 0 is on the left (180°), 3 on the right (0°).
+    let point = |score: f64, radius: f64| {
+        let angle = std::f64::consts::PI * (1.0 - (score / MAX_SCORE).clamp(0.0, 1.0));
+        (CX + radius * angle.cos(), CY - radius * angle.sin())
+    };
+
+    let mut out = String::new();
+    open_svg(&mut out, id, W, H, title, description);
+    let edges = [0.0, thresholds[0], thresholds[1], thresholds[2], MAX_SCORE];
+    let classes = [
+        "gauge-calm",
+        "gauge-normal",
+        "gauge-tense",
+        "gauge-stressed",
+    ];
+    for (k, class) in classes.iter().enumerate() {
+        let (a, b) = (edges[k], edges[k + 1]);
+        let (x1, y1) = point(a, R_OUT);
+        let (x2, y2) = point(b, R_OUT);
+        let (x3, y3) = point(b, R_IN);
+        let (x4, y4) = point(a, R_IN);
+        let _ = write!(
+            out,
+            r#"<path class="{class}" d="M{x1:.1},{y1:.1} A{R_OUT},{R_OUT} 0 0 1 {x2:.1},{y2:.1} L{x3:.1},{y3:.1} A{R_IN},{R_IN} 0 0 0 {x4:.1},{y4:.1} Z"/>"#
+        );
+    }
+    let _ = write!(
+        out,
+        r#"<text class="gauge-text" x="{:.1}" y="{:.1}" text-anchor="start">Calm</text><text class="gauge-text" x="{:.1}" y="{:.1}" text-anchor="end">Stressed</text>"#,
+        CX - R_OUT,
+        CY + 14.0,
+        CX + R_OUT,
+        CY + 14.0
+    );
+    if let Some(score) = score {
+        let (x, y) = point(score, R_OUT - 4.0);
+        let _ = write!(
+            out,
+            r#"<line class="gauge-needle" x1="{CX}" y1="{CY}" x2="{x:.1}" y2="{y:.1}"/><circle class="gauge-hub" cx="{CX}" cy="{CY}" r="6"/>"#
+        );
+    }
+    out.push_str("</svg>");
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dates(n: usize) -> Vec<NaiveDate> {
+        let start = NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
+        (0..n)
+            .map(|i| start + chrono::Days::new(i as u64))
+            .collect()
+    }
+
+    /// Every number in `points="..."` / `d="..."` attributes, to check that
+    /// the drawing stays inside the view box.
+    fn coordinates(svg: &str) -> Vec<f64> {
+        let mut out = Vec::new();
+        for attr in ["points=\"", " d=\""] {
+            for part in svg.split(attr).skip(1) {
+                let body = part.split('"').next().unwrap();
+                for token in body.split(|c: char| c == ' ' || c == ',' || c.is_ascii_alphabetic()) {
+                    if let Ok(v) = token.parse::<f64>() {
+                        out.push(v);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn escapes_xml() {
+        assert_eq!(
+            escape_xml(r#"S&P <500> "x""#),
+            "S&amp;P &lt;500&gt; &quot;x&quot;"
+        );
+    }
+
+    #[test]
+    fn nice_ticks_are_round() {
+        assert_eq!(nice_ticks(0.0, 100.0, 4), [0.0, 25.0, 50.0, 75.0, 100.0]);
+        assert_eq!(nice_ticks(-0.57, 0.0, 4), [-0.6, -0.4, -0.2, 0.0]);
+        assert_eq!(
+            nice_ticks(6812.0, 7420.0, 4),
+            [6800.0, 7000.0, 7200.0, 7400.0, 7600.0]
+        );
+        assert_eq!(nice_ticks(1.0, 1.0, 4), [1.0]);
+        assert!(nice_ticks(f64::NAN, 1.0, 4).is_empty());
+    }
+
+    #[test]
+    fn decimals_follow_the_step() {
+        assert_eq!(decimals_for_step(200.0), 0);
+        assert_eq!(decimals_for_step(2.5), 1);
+        assert_eq!(decimals_for_step(0.05), 2);
+    }
+
+    #[test]
+    fn sparkline_has_one_point_per_value() {
+        let svg = sparkline(&[1.0, 3.0, 2.0, 5.0], "Last 3 months & more");
+        assert!(svg.starts_with("<svg"));
+        assert!(svg.contains(r#"aria-label="Last 3 months &amp; more""#));
+        let points = svg
+            .split("points=\"")
+            .nth(1)
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap();
+        assert_eq!(points.split(' ').count(), 4);
+        // Highest value at the top (y = padding), lowest at the bottom.
+        assert!(points.ends_with("117.0,3.0"));
+        assert!(points.starts_with("3.0,29.0"));
+    }
+
+    #[test]
+    fn sparkline_needs_two_points() {
+        assert!(sparkline(&[1.0], "x").is_empty());
+        assert!(sparkline(&[], "x").is_empty());
+    }
+
+    #[test]
+    fn line_chart_breaks_lines_at_gaps_and_stays_in_bounds() {
+        let price = [Some(10.0), Some(12.0), Some(11.0), Some(13.0)];
+        let average = [None, None, Some(11.0), Some(12.0)];
+        let gappy = [Some(10.0), None, Some(12.0), Some(13.0)];
+        let svg = line_chart(
+            "t",
+            &dates(4),
+            &[
+                Line {
+                    values: &price,
+                    class: "line-price",
+                },
+                Line {
+                    values: &average,
+                    class: "line-ma-long",
+                },
+                Line {
+                    values: &gappy,
+                    class: "x",
+                },
+            ],
+            "Price",
+            "desc",
+        );
+        assert_eq!(svg.matches(r#"class="line-price""#).count(), 1);
+        assert_eq!(svg.matches(r#"class="line-ma-long""#).count(), 1);
+        assert_eq!(svg.matches(r#"class="x""#).count(), 2); // split by the gap
+        assert!(svg.contains(r#"<title id="t-title">Price</title>"#));
+        for v in coordinates(&svg) {
+            assert!((0.0..=WIDTH).contains(&v), "{v} out of bounds");
+        }
+    }
+
+    #[test]
+    fn area_chart_is_closed_and_below_zero_line() {
+        let svg = area_chart("dd", &dates(3), &[0.0, -0.2, -0.1], "Drawdown", "desc");
+        let d = svg
+            .split(" d=\"")
+            .nth(1)
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap();
+        assert!(d.starts_with('M') && d.ends_with('Z'));
+        for v in coordinates(&svg) {
+            assert!((0.0..=WIDTH).contains(&v));
+        }
+        assert!(svg.contains("-20%"));
+    }
+
+    #[test]
+    fn downsample_keeps_the_minimum() {
+        let mut values: Vec<f64> = (0..1000)
+            .map(|i| if i == 537 { -0.9 } else { -0.1 })
+            .collect();
+        values[999] = -0.05; // today
+        let (d, v) = downsample_min(&dates(1000), &values, 100);
+        assert!(v.len() <= 101);
+        assert_eq!(d.len(), v.len());
+        assert!(v.contains(&-0.9));
+        assert_eq!(v.last(), Some(&-0.05));
+        let (_, short) = downsample_min(&dates(5), &[1.0, 2.0, 3.0, 4.0, 5.0], 100);
+        assert_eq!(short.len(), 5);
+    }
+
+    #[test]
+    fn heatmap_shows_numbers_in_every_cell() {
+        let labels = vec!["S&P 500".to_string(), "Gold".to_string()];
+        let values = vec![vec![Some(1.0), Some(-0.25)], vec![Some(-0.25), Some(1.0)]];
+        let changes = vec![vec![Some(0.0), Some(0.1)], vec![Some(0.1), Some(0.0)]];
+        let svg = heatmap("c", &labels, &values, &changes, "Correlations", "desc");
+        assert_eq!(svg.matches("<rect").count(), 4);
+        assert!(svg.contains(">-0.25</text>"));
+        assert!(svg.contains("S&amp;P 500 / Gold: -0.25 (+0.10 vs a year ago)"));
+        assert!(svg.contains("--heat-neg"));
+        assert!(heatmap("c", &[], &[], &[], "t", "d").is_empty());
+    }
+
+    #[test]
+    fn gauge_needle_points_at_the_score() {
+        let svg = regime_gauge("g", Some(0.0), [0.75, 1.5, 2.25], "Regime", "desc");
+        assert_eq!(svg.matches("<path").count(), 4);
+        // Score 0: needle points straight left from the hub at (120, 124).
+        assert!(svg.contains(r#"x2="20.0" y2="124.0""#));
+        let none = regime_gauge("g", None, [0.75, 1.5, 2.25], "Regime", "desc");
+        assert!(!none.contains("gauge-needle"));
+    }
+}

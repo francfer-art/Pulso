@@ -1,6 +1,6 @@
 # Pulso
 
-**A daily market thermometer, written in Rust.**
+**A daily market thermometer, written in Rust.** → **[francfer-art.github.io/Pulso](https://francfer-art.github.io/Pulso/)**
 
 Pulso (Spanish for "pulse") is a static website that rebuilds itself every day and answers one simple
 question: *is the market calm or under stress right now?*
@@ -12,24 +12,33 @@ plain-language sentences.
 It is also my first "non-small" Rust project, built and documented in public as a way to learn the language
 coming from C.
 
-> ⚠️ **Status: early development.** The site is not live yet.
+![Pulso home page: market regime gauge, daily summary and the table of assets](docs/screenshots/home-light.png)
+
+<p>
+  <img src="docs/screenshots/asset-light.png" alt="S&amp;P 500 page with price, moving averages and drawdown charts" width="64%">
+  <img src="docs/screenshots/mobile-dark.png" alt="Home page on a phone, in dark mode" width="30%">
+</p>
 
 ## How it works
 
 A small Rust program downloads daily closing prices, computes the metrics and generates static HTML
-with SVG charts. GitHub Actions runs it every weekday and publishes the result on GitHub Pages,
-served behind Cloudflare for HTTPS, caching and protection: no server, no database, no JavaScript
-framework.
+with hand-drawn SVG charts. GitHub Actions runs it every weekday after the US close and publishes the
+result on GitHub Pages, served behind Cloudflare for HTTPS, caching and protection: no server, no
+database, no JavaScript. Every formula is explained on the
+[methodology page](https://francfer-art.github.io/Pulso/methodology.html).
 
-## Building from source
+## Running it locally
 
 Requires a recent stable [Rust toolchain](https://rustup.rs/).
 
 ```sh
 git clone https://github.com/francfer-art/Pulso.git
 cd Pulso
-cargo run
+cargo run -- build    # generate public/ from the data in the repository (no network)
+open public/index.html
 ```
+
+`cargo run -- update` downloads the latest prices and `cargo run -- run` does both.
 
 ## Disclaimer
 

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+    <section class="intro prose">
+      <h1>Methodology</h1>
+      <p class="lead">Every number on this site comes from a short, documented formula applied to daily closing prices. Nothing here is a forecast or a recommendation.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="data-title">
+      <h2 id="data-title">Data</h2>
+      <p>Daily closing prices come from {{ common.source }}'s public chart endpoint, which is unofficial and may contain errors, gaps or delays. They are downloaded once per weekday after the US market close and stored as CSV files in the <a href="https://github.com/francfer-art/Pulso">public repository</a>.</p>
+      <ul>
+        <li>Prices are <strong>not adjusted for dividends</strong>, so returns of the bond ETF (TLT) are price returns only.</li>
+        <li>Bitcoin trades every day; its latest close may be provisional until the end of the UTC day.</li>
+        <li>Each run checks the data: dates must be in order and unique and prices positive. Daily moves above {{ suspicious_jump }} are logged as possible errors.</li>
+        <li>If an asset cannot be updated, it keeps its previous data and is marked <em>Stale data</em>.</li>
+      </ul>
+      <p>Let <code>P<sub>t</sub></code> be the close on session <code>t</code>.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="returns-title">
+      <h2 id="returns-title">Returns</h2>
+      <p class="formula"><code>R = P<sub>t</sub> / P<sub>base</sub> − 1</code></p>
+      <p>The simple return: how much the price changed, as a share of where it started. The base is the previous session for <strong>1D</strong>, and the last close on or before the same date 7 days, 1 month or 12 months earlier for <strong>1W</strong>, <strong>1M</strong> and <strong>1Y</strong>. Calendar periods mean "one week" is the same for stocks (5 sessions) and Bitcoin (7). <strong>YTD</strong> compares with the last close of the previous year. If the base close is more than 7 days away from its target date, data is missing and the return is not shown.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="vol-title">
+      <h2 id="vol-title">Volatility and its percentile</h2>
+      <p class="formula"><code>r<sub>t</sub> = ln(P<sub>t</sub> / P<sub>t−1</sub>)</code> &nbsp; <code>σ = stdev(r) × √N</code></p>
+      <p><strong>Realized volatility</strong> is the sample standard deviation of the last {{ vol_short }} (or {{ vol_long }}) daily log returns, annualized by multiplying by the square root of the trading days per year: <code>N</code> = 252, or 365 for Bitcoin. It measures how much prices have been swinging, whether up or down.</p>
+      <p>The <strong>volatility percentile</strong> places today's {{ vol_short }}-session volatility within its own history over the last {{ percentile_years }} years: the share of days with a volatility at or below today's. A value of 90 means volatility is higher than on 90% of those days. At least {{ min_history }} observations are required.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="trend-title">
+      <h2 id="trend-title">Moving averages and trend</h2>
+      <p>The simple moving averages of the last {{ sma_short }} and {{ sma_long }} closes smooth out daily noise. The slope of the {{ sma_long }}-session average is its change over the last {{ slope_lookback }} sessions.</p>
+      <ul>
+        <li><strong>Uptrend</strong>: price above its {{ sma_long }}-session average, and the average rising.</li>
+        <li><strong>Downtrend</strong>: price below its {{ sma_long }}-session average, and the average falling.</li>
+        <li><strong>Sideways</strong>: any other combination.</li>
+      </ul>
+    </section>
+
+    <section class="prose" aria-labelledby="dd-title">
+      <h2 id="dd-title">Drawdown</h2>
+      <p class="formula"><code>DD<sub>t</sub> = P<sub>t</sub> / max(P<sub>0</sub> … P<sub>t</sub>) − 1</code></p>
+      <p>How far the price is below its highest close so far. It is always zero or negative. The site shows today's drawdown, the deepest one in the available history, and the calendar days since the last all-time high.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="z-title">
+      <h2 id="z-title">Unusual moves</h2>
+      <p class="formula"><code>z = r<sub>t</sub> / σ<sub>daily</sub></code></p>
+      <p>Today's log return divided by the standard deviation of the daily log returns over the previous year (excluding today). A move is marked as unusual when <code>|z| ≥ {{ unusual_sigmas }}</code>: for example, "a 2.3-sigma move". With normally distributed returns this would happen about once a month, but real markets have fatter tails.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="corr-title">
+      <h2 id="corr-title">Correlations</h2>
+      <p class="formula"><code>ρ = cov(r<sub>a</sub>, r<sub>b</sub>) / (σ<sub>a</sub> σ<sub>b</sub>)</code></p>
+      <p>The Pearson correlation of the daily log returns of two assets over the last {{ correlation_window }} sessions. Markets close on different holidays, so each pair is first aligned on the dates both traded. The change versus a year ago compares with the same window ending {{ correlation_lag }} common sessions earlier. The VIX is left out because its daily changes are not returns.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="regime-title">
+      <h2 id="regime-title">Market regime</h2>
+      <p>The regime combines three signals. Each scores from 0 (relaxed) to 3 (stressed) points:</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Signal</th><th scope="col">0 pts</th><th scope="col">1 pt</th><th scope="col">2 pts</th><th scope="col">3 pts</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Share of risk assets (indices and crypto) above their 200-session average</th><td>≥ {{ breadth_thresholds[0] }}</td><td>≥ {{ breadth_thresholds[1] }}</td><td>≥ {{ breadth_thresholds[2] }}</td><td>&lt; {{ breadth_thresholds[2] }}</td></tr>
+            <tr><th scope="row">Median volatility percentile of all assets</th><td>&lt; {{ percentile_thresholds[0] }}</td><td>&lt; {{ percentile_thresholds[1] }}</td><td>&lt; {{ percentile_thresholds[2] }}</td><td>≥ {{ percentile_thresholds[2] }}</td></tr>
+            <tr><th scope="row">VIX percentile (last 10 years)</th><td>&lt; {{ percentile_thresholds[0] }}</td><td>&lt; {{ percentile_thresholds[1] }}</td><td>&lt; {{ percentile_thresholds[2] }}</td><td>≥ {{ percentile_thresholds[2] }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The score is the average of the available signals (at least {{ min_signals }} are needed). A score below {{ regime_thresholds[0] }} is <strong>Calm</strong>, below {{ regime_thresholds[1] }} <strong>Normal</strong>, below {{ regime_thresholds[2] }} <strong>Tense</strong>, and from {{ regime_thresholds[2] }} up <strong>Stressed</strong>. The home page always shows the values behind the result. These rules are a description of current conditions, not a forecast.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="summary-title">
+      <h2 id="summary-title">Text summary</h2>
+      <p>The "Today in brief" text is written by fixed rules and templates, with no AI involved: the same data always gives the same words. It describes, in order of relevance, regime changes, unusual moves, volatility extremes, the regime and the values behind it, drawdowns and the month's strongest and weakest returns. It never suggests buying or selling anything, and an automated test enforces that.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="vix-title">
+      <h2 id="vix-title">The VIX</h2>
+      <p>The VIX is a level, not a price: it is the 30-day volatility implied by S&amp;P 500 options, often called the "fear index". No returns or drawdowns are computed on it, only its value and its percentile over the last {{ percentile_years }} years.</p>
+    </section>
+{% endblock %}

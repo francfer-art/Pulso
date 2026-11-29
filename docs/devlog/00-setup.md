@@ -57,7 +57,7 @@ pulso v0.1.0 - daily market thermometer
 Wrote public/index.html (build: local)
 ```
 
-Live page: <https://francfer-art.github.io/Pulso/> (screenshot: TODO).
+Live page: <https://francfer-art.github.io/Pulso/>.
 
 Only `public/` is published. Everything else in the repository is not reachable from the site:
 

@@ -1,0 +1,56 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "USD",
+          "symbol": "GC=F",
+          "exchangeTimezoneName": "America/New_York",
+          "gmtoffset": -18000,
+          "regularMarketPrice": 3670.0
+        },
+        "timestamp": [
+          1782792000,
+          1782878400,
+          1782964800,
+          1783310400
+        ],
+        "indicators": {
+          "quote": [
+            {
+              "open": [
+                3640.0,
+                3651.0,
+                null,
+                3662.0
+              ],
+              "close": [
+                3650.5,
+                3661.25,
+                null,
+                3670.0
+              ],
+              "volume": [
+                100,
+                120,
+                null,
+                90
+              ]
+            }
+          ],
+          "adjclose": [
+            {
+              "adjclose": [
+                3650.5,
+                3661.25,
+                null,
+                3670.0
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}
