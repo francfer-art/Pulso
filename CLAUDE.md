@@ -143,6 +143,8 @@ Explicit handling of edge cases: short series, division by zero or insufficient 
 - Every page includes the data source, the time of the last update (with the time zone) and the disclaimer:
   *"Educational and informational content. It does not constitute investment advice or a recommendation. Data may contain errors or delays."*
 - Open Graph tags so the link looks good when shared on LinkedIn.
+- Until a custom domain is set up, the site lives under a sub-path (`https://francfer-art.github.io/Pulso/`):
+  use **relative links** between pages and assets, never absolute paths starting with `/`.
 
 ## Architecture
 
@@ -167,7 +169,7 @@ data/prices/     # CSV history (versioned)
 data/snapshots/  # daily JSON summary (versioned)
 tests/fixtures/  # small, fixed test CSVs
 docs/devlog/     # development log for LinkedIn
-.github/workflows/daily.yml
+.github/workflows/deploy.yml  # build + deploy to Pages (daily schedule added in Phase 7)
 ```
 
 ### CLI
@@ -184,7 +186,8 @@ When in doubt, ask before adding a dependency.
 
 ## Automation (GitHub Actions + Pages)
 
-- Workflow `.github/workflows/daily.yml`:
+- Workflow `.github/workflows/deploy.yml` (created in Phase 0: deploys on every push to `main` and on demand;
+  Phase 7 adds the daily schedule and the data update/commit steps):
   - Triggered by `schedule` Monday to Friday after the US close (e.g. `30 22 * * 1-5` in UTC) and by `workflow_dispatch` to run it manually.
   - Steps: checkout, Rust toolchain with cache, `cargo run --release -- run`, commit `data/` if it changed, deploy `public/` with `actions/upload-pages-artifact` + `actions/deploy-pages`.
   - Minimum required permissions (`contents: write`, `pages: write`, `id-token: write`).
@@ -214,6 +217,7 @@ When in doubt, ask before adding a dependency.
 Tick each box when the phase is complete (`[x]`). Every phase must end with something **visible**.
 
 - [ ] **Phase 0 – Setup**: install and check the toolchain, `cargo init`, empty module structure, `cargo run`, fmt/clippy/test. Explain Cargo vs. make/gcc.
+      Also: a "work in progress" placeholder page deployed to GitHub Pages on every push, to validate the deploy early.
 - [ ] **Phase 1 – Local data and first metrics**: `Series` type, CSV reading (with a fixture), returns by period.
       Output: a table in the terminal.
 - [ ] **Phase 2 – Download**: `PriceSource` trait, Yahoo implementation, incremental download, validation, `assets.toml`.
@@ -244,6 +248,8 @@ Phase 0 in progress:
 - [x] Rust toolchain installed (rustc 1.100.1 stable, with rustfmt and clippy).
 - [x] `cargo init` done; `cargo run` prints "Hello, world!".
 - [x] `README.md` and this file in English.
-- [ ] Empty module structure and project folders.
-- [ ] fmt / clippy / first test.
+- [x] Empty module structure and project folders.
+- [x] fmt / clippy / first test.
+- [x] Placeholder page (`templates/coming_soon.html`) written by `cargo run` and `deploy.yml` workflow.
+- [ ] First successful deploy verified (page live, repo files not reachable from the site URL).
 - [ ] Devlog entry `docs/devlog/00-setup.md`.

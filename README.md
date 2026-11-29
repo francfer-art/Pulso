@@ -26,8 +26,8 @@ framework.
 Requires a recent stable [Rust toolchain](https://rustup.rs/).
 
 ```sh
-git clone https://github.com/francfer-art/pulso.git
-cd pulso
+git clone https://github.com/francfer-art/Pulso.git
+cd Pulso
 cargo run
 ```
 
