@@ -927,6 +927,11 @@ mod tests {
                 html.contains("Last updated Nov 27, 2026, 22:31 UTC"),
                 "{page}"
             );
+            // The quant analysis entry is visible but disabled: not a link.
+            assert!(
+                html.contains(r#"class="nav-soon" role="link" aria-disabled="true""#),
+                "{page}"
+            );
         }
         fs::remove_dir_all(&dir).unwrap();
     }

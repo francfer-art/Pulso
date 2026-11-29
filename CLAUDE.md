@@ -264,6 +264,56 @@ Tick each box when the phase is complete (`[x]`). Every phase must end with some
 
 Future phase (do not start unless the author asks): **strategy lab** (backtests with costs and Monte Carlo/bootstrap).
 
+### Strategy lab ("Quant analysis") plan
+
+Not started. Same rules as above: one phase at a time, small steps, each phase ends with something visible
+and a devlog entry. Phases are named L1-L7 to avoid confusion with phases 0-8.
+
+**Principles**
+- Educational, never advice: "how would this rule have behaved historically?", not "which strategy is best".
+  No rankings of winners; show distributions and caveats.
+- Methodological honesty over pretty results: no look-ahead, costs included, robustness checks
+  (out-of-sample, parameter sensitivity, Monte Carlo).
+- Everything by hand over `&[f64]`, reusing `metrics.rs`. Pure functions, offline tests.
+- Data limitation: daily closes without dividends. The comparison with buy & hold is fair (both price-only),
+  but it must be explained.
+
+**Phases**
+- [ ] **L1 – Backtest engine**: a strategy produces a position per day (0 = out, 1 = in, or fractions). The engine
+      turns positions into returns: the signal is computed at the close of *t* and executed at the close of *t+1*
+      (no open prices). Per-trade cost in basis points, equity curve, buy & hold as the benchmark. Key tests:
+      "always in with no costs = buy & hold", "costs never improve the result", and an anti-look-ahead test
+      (changing future prices never changes past positions). Output: terminal table, buy & hold vs always in.
+- [ ] **L2 – Performance statistics**: CAGR, volatility, Sharpe and Sortino, max drawdown, Calmar, time in market,
+      number of trades, turnover, best and worst year. Explain the math of each one. Output: terminal comparison.
+- [ ] **L3 – Strategy catalogue**: `trait Strategy { fn name(&self) -> &str; fn positions(&self, closes: &[f64]) -> Vec<f64>; }`
+      (`Box<dyn Strategy>` vs a C function-pointer table; `enum` with data for parameters). Popular, transparent
+      strategies: 200-session average filter, 50/200 crossover, 12-1 month momentum, volatility targeting
+      (exposure = target / volatility), 60/40 S&P + TLT with monthly rebalancing. Configured in `strategies.toml`.
+      Output: comparison of every strategy on the S&P 500.
+- [ ] **L4 – Robustness I, overfitting**: in-sample / out-of-sample split and walk-forward. Parameter sensitivity map
+      (e.g. the crossover result for lengths 20-300, reusing `charts::heatmap`) to show that "the best parameter"
+      is usually noise. Output: heatmap.
+- [ ] **L5 – Robustness II, Monte Carlo / bootstrap**: block bootstrap of daily returns (blocks of ~20 sessions to keep
+      autocorrelation), 1,000-5,000 scenarios per strategy. Distributions of CAGR and max drawdown, confidence
+      intervals, share of scenarios that beat buy & hold. Seeded PRNG (e.g. SplitMix64) so results are reproducible.
+      Parallelism with `std::thread::scope` (threads vs `pthread`, data races ruled out at compile time).
+      Output: histogram (new chart type) and percentiles.
+- [ ] **L6 – "Quant analysis" web section**: `quant/index.html` (strategies per asset) and one page per strategy with
+      equity curve (log scale), drawdown comparison, Monte Carlo histogram and sensitivity map. Extended
+      methodology and a specific notice: *"Hypothetical backtests. Past results do not predict future results."*
+      Rule-based texts covered by the forbidden-words test. Turn the disabled "Quant analysis" nav entry
+      (`.nav-soon` in `base.html`) into a real link.
+- [ ] **L7 – Automation and polish**: run the lab daily or weekly in the workflow, measure computation time, lab
+      snapshots, snapshot tests on the synthetic market, OG image, devlog and closing post.
+
+**Open decisions (ask the author when the relevant phase starts)**
+1. Randomness: own PRNG (more learning, no dependency) or the `rand` crate.
+2. Parallelism: `std::thread` by hand or `rayon`.
+3. Cash return when the strategy is out: 0% (simpler) or T-bills (`^IRX` from Yahoo, more realistic).
+4. Default cost: proposed 10 bps per trade, configurable.
+5. Frequency: recompute the lab every day or once a week.
+
 ## Development log for LinkedIn
 
 When closing each phase, create `docs/devlog/NN-phase-name.md` (in English) with:
@@ -289,4 +339,6 @@ go through all remaining phases without stopping; commits are made by the author
   workflow by hand (Actions → Deploy site → Run workflow) to check the update + data commit path.
 - Cloudflare: documented in `docs/deploy.md`; needs a custom domain (author's decision), then the `SITE_URL`
   variable and optional `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ZONE_ID` secrets.
-- Not started (by design): the strategy lab.
+- Not started (by design): the strategy lab. The header shows a disabled "Quant analysis · Coming soon"
+  entry (`.nav-soon` in `base.html`, not a link); turn it into a real link when the lab exists.
+- Cloudflare + custom domain: postponed by the author.
