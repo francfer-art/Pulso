@@ -1,0 +1,67 @@
+# Assets tracked by Pulso.
+#
+# Each [[asset]] block is one asset:
+#   id            Short name, used for file names (data/prices/<id>.csv) and page URLs.
+#                 Lowercase letters, digits and underscores only.
+#   name          Name shown on the website.
+#   ticker        Symbol at the data provider (Yahoo Finance).
+#   kind          index | commodity | fixed_income | currency | crypto | level_indicator
+#   days_per_year Optional. Trading days per year, used to annualize volatility.
+#                 Defaults to 365 for crypto and 252 for everything else.
+#
+# A level_indicator (like the VIX) is shown as a value and a percentile only:
+# no returns or drawdown are computed on it.
+
+[[asset]]
+id = "sp500"
+name = "S&P 500"
+ticker = "^GSPC"
+kind = "index"
+
+[[asset]]
+id = "nasdaq100"
+name = "Nasdaq 100"
+ticker = "^NDX"
+kind = "index"
+
+[[asset]]
+id = "ibex35"
+name = "IBEX 35"
+ticker = "^IBEX"
+kind = "index"
+
+[[asset]]
+id = "eurostoxx50"
+name = "Euro Stoxx 50"
+ticker = "^STOXX50E"
+kind = "index"
+
+[[asset]]
+id = "gold"
+name = "Gold"
+ticker = "GC=F"
+kind = "commodity"
+
+[[asset]]
+id = "ust_long"
+name = "US long-term Treasuries (TLT)"
+ticker = "TLT"
+kind = "fixed_income"
+
+[[asset]]
+id = "eurusd"
+name = "EUR/USD"
+ticker = "EURUSD=X"
+kind = "currency"
+
+[[asset]]
+id = "bitcoin"
+name = "Bitcoin"
+ticker = "BTC-USD"
+kind = "crypto"
+
+[[asset]]
+id = "vix"
+name = "VIX (fear index)"
+ticker = "^VIX"
+kind = "level_indicator"

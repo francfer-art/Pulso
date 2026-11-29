@@ -103,7 +103,12 @@ Defined in `assets.toml` (editable). Initial tentative list:
 
 Exact definitions (also document them on the Methodology page). Let `P_t` be the close on day `t`.
 
-- **Simple return** over a period: `P_t / P_{t-n} - 1`. Periods: 1 day, 1 week, 1 month, year to date (YTD) and 1 year.
+- **Simple return** over a period: `P_t / P_base - 1`. Periods: 1 day, 1 week, 1 month, year to date (YTD) and 1 year.
+  - 1 day: `P_base` is the previous session's close.
+  - 1 week / 1 month / 1 year: `P_base` is the last close on or before the same date 7 days / 1 calendar month /
+    12 calendar months earlier. Calendar-based so that "1 week" means the same for stocks (5 sessions) and crypto (7).
+  - YTD: `P_base` is the last close of the previous calendar year (on or before Dec 31).
+  - If `P_base` is more than 7 calendar days before its target date, data is missing and the return is `None`.
 - **Daily log return**: `r_t = ln(P_t / P_{t-1})`.
 - **Realized volatility** over 20 and 60 sessions, annualized: `sample_std_dev(r) * sqrt(days_per_year)`.
 - **Volatility percentile**: where today's 20-session volatility sits within its own history (last 10 years or whatever is available).
@@ -162,6 +167,7 @@ src/
   charts.rs      # SVG generation
   site.rs        # page rendering with askama → public/
   format.rs      # number, percentage and date formatting
+  report.rs      # plain-text terminal table (returns per asset)
 templates/       # askama templates (.html)
 static/          # style.css, favicon
 assets.toml
@@ -216,9 +222,9 @@ When in doubt, ask before adding a dependency.
 
 Tick each box when the phase is complete (`[x]`). Every phase must end with something **visible**.
 
-- [ ] **Phase 0 – Setup**: install and check the toolchain, `cargo init`, empty module structure, `cargo run`, fmt/clippy/test. Explain Cargo vs. make/gcc.
+- [x] **Phase 0 – Setup**: install and check the toolchain, `cargo init`, empty module structure, `cargo run`, fmt/clippy/test. Explain Cargo vs. make/gcc.
       Also: a "work in progress" placeholder page deployed to GitHub Pages on every push, to validate the deploy early.
-- [ ] **Phase 1 – Local data and first metrics**: `Series` type, CSV reading (with a fixture), returns by period.
+- [x] **Phase 1 – Local data and first metrics**: `Series` type, CSV reading (with a fixture), returns by period.
       Output: a table in the terminal.
 - [ ] **Phase 2 – Download**: `PriceSource` trait, Yahoo implementation, incremental download, validation, `assets.toml`.
       Output: real `data/prices/*.csv` files.
@@ -244,12 +250,16 @@ When closing each phase, create `docs/devlog/NN-phase-name.md` (in English) with
 
 ## Current status
 
-Phase 0 in progress:
-- [x] Rust toolchain installed (rustc 1.100.1 stable, with rustfmt and clippy).
-- [x] `cargo init` done; `cargo run` prints "Hello, world!".
-- [x] `README.md` and this file in English.
-- [x] Empty module structure and project folders.
-- [x] fmt / clippy / first test.
-- [x] Placeholder page (`templates/coming_soon.html`) written by `cargo run` and `deploy.yml` workflow.
-- [ ] First successful deploy verified (page live, repo files not reachable from the site URL).
-- [ ] Devlog entry `docs/devlog/00-setup.md`.
+**Phase 1 complete** (Nov 29, 2026). Next: Phase 2 (download), pending the author's confirmation.
+
+- `data`: `Series` (private fields, equal-length invariant), `read_csv`, `list_csv_files`, `DataError` enum
+  with `Display`/`Error`/`From<csv::Error>`. Full validation (sorted, no duplicates, > 0, 25% jumps) is Phase 2.
+- `metrics`: `simple_return`, `return_over_sessions`, `return_since`, `period_returns` (calendar-based periods).
+- `format`: `format_number`, `format_signed_percent`, `format_date` (English style), `NOT_AVAILABLE`.
+- `report`: plain-text returns table.
+- `main`: temporary CLI. `cargo run [dir]` prints the returns table for every CSV in `dir`
+  (default `tests/fixtures/`), skipping unreadable files with a warning, then writes the placeholder page.
+  Phase 2 replaces this with clap subcommands and `data/prices/`.
+- Dependencies: `csv`, `chrono`, `anyhow`. 40 tests.
+- Deploy: placeholder page live at https://francfer-art.github.io/Pulso/ (Phase 0).
+- Not set up yet: custom domain + Cloudflare (Phase 7), CI workflow for fmt/clippy/test (Phase 7).

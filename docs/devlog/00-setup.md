@@ -59,6 +59,14 @@ Wrote public/index.html (build: local)
 
 Live page: <https://francfer-art.github.io/Pulso/> (screenshot: TODO).
 
+Only `public/` is published. Everything else in the repository is not reachable from the site:
+
+```
+$ curl -s -o /dev/null -w '%{http_code}' https://francfer-art.github.io/Pulso/            → 200
+$ curl -s -o /dev/null -w '%{http_code}' https://francfer-art.github.io/Pulso/CLAUDE.md   → 404
+$ curl -s -o /dev/null -w '%{http_code}' https://francfer-art.github.io/Pulso/src/main.rs → 404
+```
+
 ## LinkedIn post draft
 
 > I've written C for years. Today I wrote my first Rust program that's meant to live on the internet.

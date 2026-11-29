@@ -4,3 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+anyhow = "1.0.105"
+chrono = "0.4.45"
+csv = "1.4.0"
+serde = { version = "1.0.229", features = ["derive"] }
+toml = "1.2.3"
