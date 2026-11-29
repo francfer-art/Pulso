@@ -1,0 +1,249 @@
+# Pulso: a daily market thermometer, written in Rust
+
+> Working name: `pulso` (Spanish for "pulse"). If you rename it, also rename the crate in `Cargo.toml`.
+
+## What this project is
+
+A **static website that updates itself every day** with a market "thermometer": how volatility, trend,
+drawdowns from highs and correlations look for a handful of assets, plus a **plain-language summary**
+of whether the market is calm or under stress.
+
+- All the analysis is done in **Rust**: data download, calculations, SVG charts and HTML generation.
+- It runs daily on **GitHub Actions** and is published on **GitHub Pages**, behind **Cloudflare**.
+  No server and no database: zero hosting cost (only the custom domain).
+- The content is **educational and descriptive**. It does **not** give investment recommendations.
+
+Goals, in order of priority:
+1. **Learn Rust** with a real project. The author comes from **C** and **this is their first Rust project**.
+2. Build something **useful and public**: a website anyone can check daily.
+3. **Share the process on LinkedIn** as a series of posts (see "Development log").
+
+Later, as a future phase and not now, a "strategy lab" will be added: backtests of popular strategies
+against buy-and-hold, with Monte Carlo/bootstrap. Design the code so that this fits in later (reusable
+metrics, data clearly separated from computation), but **do not implement it**.
+
+## How to work with Claude
+
+- The author knows C but not Rust. **Explain every new Rust concept by comparing it with C**:
+  ownership vs. `malloc`/`free`, `Option` vs. `NULL`, `Result` vs. error codes,
+  `enum` with data vs. `union` + tag, traits vs. function pointers, slices vs. pointer + length, iterators vs. `for` loops, etc.
+- **Work phase by phase (see "Phased plan").** Do not start a new phase until the author confirms.
+- Within each phase, move in **small steps** that compile and can be tested. Before writing code,
+  summarize in 3-5 lines what you are going to do.
+- At the end of each step, briefly explain what is "interesting" about the Rust code you just wrote.
+- Also explain **the math behind each metric** the first time it appears: formula, intuition and why it is used.
+- **Collaboration mode** (the author may change this line):
+  `MODE = implement` → Claude writes the code and explains it.
+  <!-- Alternative: `MODE = tutor` → Claude does NOT write the full solution; it gives the design, function
+       signatures and hints, reviews the code the author writes, and only gives the solution if asked. -->
+- Prefer **simple, readable** code over "clever" code: no custom macros, complex generics or
+  convoluted lifetimes unless they are needed.
+- **Language:**
+  - Chat with the author in **Spanish**.
+  - Everything in the repository is in **English**: code, identifiers, comments, docs (README, this file,
+    devlog), commit messages and all visible website text.
+
+## Scope
+
+### In scope
+- Download **daily closing prices** for the configured assets and store the history as CSV in the repo.
+- Compute the **metrics** described below.
+- Generate a **static website** (`public/`) with:
+  - **Home page**: global market regime, text summary, asset table with sparklines and a correlation heatmap.
+  - **Per-asset page**: price chart with moving averages, drawdown chart, volatility and its percentile, and returns by period.
+  - **Methodology**: what each metric means, how it is computed and where the data comes from.
+  - A legal disclaimer in the footer of **every** page, plus the date and time of the last update.
+- **Automate** the daily run with GitHub Actions and publish on GitHub Pages.
+
+### Out of scope (unless the author asks)
+- Buy/sell signals, recommendations, price targets or "predictions".
+- Real-time or intraday data.
+- Backend, database, user accounts.
+- JavaScript frameworks. The site works **without JavaScript**; at most, minimal optional JS for tooltips.
+- `polars`, `ndarray` or technical-indicator crates: metrics are written **by hand** over `&[f64]`
+  (each one is a few lines and part of the learning).
+
+## Assets
+
+Defined in `assets.toml` (editable). Initial tentative list:
+
+| id | Name | Ticker (Yahoo) | Type |
+|---|---|---|---|
+| sp500 | S&P 500 | `^GSPC` | index |
+| nasdaq100 | Nasdaq 100 | `^NDX` | index |
+| ibex35 | IBEX 35 | `^IBEX` | index |
+| eurostoxx50 | Euro Stoxx 50 | `^STOXX50E` | index |
+| gold | Gold | `GC=F` | commodity |
+| ust_long | US long-term Treasuries (TLT ETF) | `TLT` | fixed income |
+| eurusd | EUR/USD | `EURUSD=X` | currency |
+| bitcoin | Bitcoin | `BTC-USD` | crypto |
+| vix | VIX ("fear index") | `^VIX` | level indicator |
+
+- The tickers **must be verified** when implementing the download.
+- The **VIX** is a level indicator: no returns or drawdown are computed on it; its value and historical percentile are shown.
+- Days per year for annualization: **252** in general and **365** for crypto (configurable per asset).
+
+## Data
+
+- History in `data/prices/<id>.csv` with columns `date,close` (ISO date `YYYY-MM-DD`), versioned in git.
+- **Incremental download**: the first time, all available history (at least 10 years if it exists);
+  afterwards, only the missing days.
+- **Provider behind a trait** (`PriceSource`) so it can be swapped without touching anything else.
+  First implementation: Yahoo Finance (unofficial API, free, no key). When implementing it,
+  **check the current endpoint and its terms of use**, and prepare an alternative that uses a key
+  (e.g. Alpha Vantage, with the key in a GitHub secret, never in the repo).
+- Robustness:
+  - Retries with exponential backoff and pauses between requests.
+  - If one asset fails, **the whole run does not fail**: that asset is marked as "stale data" on the site.
+  - Validate the data: no duplicate dates, sorted, prices > 0; warn (log) about daily jumps above 25% as possible errors.
+- To compare assets (correlations), align series on **common dates**, since each market has different holidays.
+- Also store a daily summary in `data/snapshots/YYYY-MM-DD.json` with the day's metrics, to be used in the future to show their evolution.
+
+## Metrics
+
+Exact definitions (also document them on the Methodology page). Let `P_t` be the close on day `t`.
+
+- **Simple return** over a period: `P_t / P_{t-n} - 1`. Periods: 1 day, 1 week, 1 month, year to date (YTD) and 1 year.
+- **Daily log return**: `r_t = ln(P_t / P_{t-1})`.
+- **Realized volatility** over 20 and 60 sessions, annualized: `sample_std_dev(r) * sqrt(days_per_year)`.
+- **Volatility percentile**: where today's 20-session volatility sits within its own history (last 10 years or whatever is available).
+- **Simple moving averages** of 50 and 200 sessions; price above or below each; slope of the 200-day average (change over 20 sessions).
+- **Trend** (transparent rules): *uptrend* if price is above the 200-day average and the average is rising;
+  *downtrend* if price is below it and the average is falling; *sideways* otherwise.
+- **Drawdown**: `P_t / max(P_0..P_t) - 1` (always ≤ 0). Compute the current drawdown, the maximum historical drawdown and the days since the last high.
+- **Unusual move**: `z = r_t / σ_daily`, where `σ_daily` is the standard deviation of the last year's returns.
+  Flagged as unusual if `|z| ≥ 2` ("a 2.3-sigma move").
+- **Pearson correlation** of daily returns over 60 sessions for each pair of assets, and its change versus one year ago.
+- **Global regime** (documented rules, no "black box"), combining:
+  share of risk assets above their 200-day average, median volatility percentile and the VIX percentile.
+  Result: **Calm / Normal / Tense / Stressed**, together with the values that led to that conclusion.
+
+All metrics are **pure functions** over `&[f64]` (or a dated series) in a `metrics` module,
+with no network or file access, so they can be tested and reused in the future strategy lab.
+Explicit handling of edge cases: short series, division by zero or insufficient data return `Option`/`None`.
+
+## Text summary
+
+- Generated with **deterministic templates and rules** in Rust, no AI. Example:
+  "S&P 500 volatility is at the 85th percentile of the last 10 years. The IBEX 35 is trading 4% below its high."
+- Between 3 and 6 sentences, most relevant first (unusual moves, regime changes, volatility extremes).
+- **Descriptive language, never prescriptive.** There must be a test that fails if the text contains expressions such as
+  "buy", "sell", "opportunity", "we recommend", "you should" or "time to get in" (match whole words,
+  case-insensitive).
+
+## Website and charts
+
+- HTML generated with `askama` templates, plus a single hand-written CSS file. Clean, responsive design that reads well on mobile.
+  Light/dark mode via `prefers-color-scheme`. Accessible: sufficient contrast, color is never the only way to
+  convey information, `alt`/`title` on charts.
+- **SVG charts generated by hand in Rust** (an SVG is just text: lines, rectangles and polylines). Types:
+  sparkline, line (price + moving averages), area (drawdown), heatmap (correlations) and regime gauge.
+  A `charts` module with functions like `fn line_chart(...) -> String`.
+- English formatting for everything visible: `1,234.56`, `-3.2%`, dates `Nov 29, 2026`.
+- Every page includes the data source, the time of the last update (with the time zone) and the disclaimer:
+  *"Educational and informational content. It does not constitute investment advice or a recommendation. Data may contain errors or delays."*
+- Open Graph tags so the link looks good when shared on LinkedIn.
+
+## Architecture
+
+```
+src/
+  main.rs        # CLI (clap): update, build, run subcommands
+  config.rs      # reads assets.toml
+  data/
+    mod.rs       # Series { dates, closes } type, CSV read/write, validation, alignment
+    source.rs    # PriceSource trait
+    yahoo.rs     # Yahoo implementation
+  metrics.rs     # pure metric functions (+ tests)
+  regime.rs      # global regime rules
+  summary.rs     # text generation (+ forbidden-words test)
+  charts.rs      # SVG generation
+  site.rs        # page rendering with askama → public/
+  format.rs      # number, percentage and date formatting
+templates/       # askama templates (.html)
+static/          # style.css, favicon
+assets.toml
+data/prices/     # CSV history (versioned)
+data/snapshots/  # daily JSON summary (versioned)
+tests/fixtures/  # small, fixed test CSVs
+docs/devlog/     # development log for LinkedIn
+.github/workflows/daily.yml
+```
+
+### CLI
+```
+pulso update          # download missing data
+pulso build           # compute and generate public/ from data/ (no network)
+pulso run             # update + build
+```
+
+### Dependencies (add only when needed)
+`ureq` (synchronous HTTP), `serde` + `serde_json` + `toml`, `csv`, `chrono` (dates), `askama` (templates),
+`clap` (CLI), `anyhow` (errors in `main`; in modules, custom error types or `thiserror`).
+When in doubt, ask before adding a dependency.
+
+## Automation (GitHub Actions + Pages)
+
+- Workflow `.github/workflows/daily.yml`:
+  - Triggered by `schedule` Monday to Friday after the US close (e.g. `30 22 * * 1-5` in UTC) and by `workflow_dispatch` to run it manually.
+  - Steps: checkout, Rust toolchain with cache, `cargo run --release -- run`, commit `data/` if it changed, deploy `public/` with `actions/upload-pages-artifact` + `actions/deploy-pages`.
+  - Minimum required permissions (`contents: write`, `pages: write`, `id-token: write`).
+- A separate CI workflow for push and PR: `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test`.
+- **Cloudflare in front of GitHub Pages** (free plan) for HTTPS, CDN caching and DDoS/bot protection:
+  - Requires a **custom domain** whose DNS is managed by Cloudflare (a `*.github.io` address cannot be
+    proxied). The domain is the only expected cost (~10 €/year).
+  - Setup order: point DNS to GitHub Pages with the proxy **off**, let GitHub issue its certificate and
+    enable "Enforce HTTPS", then turn the proxy **on** with SSL/TLS mode **Full (strict)**.
+  - The site changes daily, so make sure visitors never get a stale page: do not cache HTML for long,
+    or purge the cache from the daily workflow via the Cloudflare API (token in a GitHub secret, never in the repo).
+  - Optional hardening: "Always Use HTTPS", HSTS, and basic security headers via Cloudflare rules
+    (GitHub Pages cannot set custom headers).
+
+## Quality and tests
+
+- `cargo fmt` and `cargo clippy -- -D warnings` clean before a step is considered done.
+- **Unit tests for every metric** with hand-computed examples (series of 5-10 values), including edge cases.
+- Basic properties: drawdown is ≤ 0, volatility is ≥ 0, correlation is in [-1, 1] and an asset's correlation with itself is 1.
+- **Snapshot test** of the text summary and the regime from `tests/fixtures/`.
+- **Tests never use the network.**
+- No `unwrap()`/`expect()` outside tests, except for impossible invariants with a comment. **No `unsafe`.**
+- One commit per logical step, with clear messages. (For now the author makes the commits.)
+
+## Phased plan
+
+Tick each box when the phase is complete (`[x]`). Every phase must end with something **visible**.
+
+- [ ] **Phase 0 – Setup**: install and check the toolchain, `cargo init`, empty module structure, `cargo run`, fmt/clippy/test. Explain Cargo vs. make/gcc.
+- [ ] **Phase 1 – Local data and first metrics**: `Series` type, CSV reading (with a fixture), returns by period.
+      Output: a table in the terminal.
+- [ ] **Phase 2 – Download**: `PriceSource` trait, Yahoo implementation, incremental download, validation, `assets.toml`.
+      Output: real `data/prices/*.csv` files.
+- [ ] **Phase 3 – Full metrics**: volatility, percentiles, moving averages, trend, drawdown and unusual moves, with all their tests.
+- [ ] **Phase 4 – Minimal static site**: home page with the table, per-asset pages, methodology, disclaimer and CSS.
+      Output: a `public/index.html` that can be opened locally.
+- [ ] **Phase 5 – SVG charts**: sparklines, price with moving averages, and drawdown.
+- [ ] **Phase 6 – Correlations, regime and text summary**, with the forbidden-words test.
+- [ ] **Phase 7 – Automation**: CI, daily workflow, GitHub Pages behind Cloudflare (custom domain) and daily snapshots. **Milestone: the site is online and updates itself.**
+- [ ] **Phase 8 – Polish**: dark mode, mobile, Open Graph, performance, README with screenshots.
+
+Future phase (do not start unless the author asks): **strategy lab** (backtests with costs and Monte Carlo/bootstrap).
+
+## Development log for LinkedIn
+
+When closing each phase, create `docs/devlog/NN-phase-name.md` (in English) with:
+1. **What was built** and what it is for, explained for a non-technical reader (3-5 sentences).
+2. **The key idea**, with a short code snippet or an explained formula.
+3. **What I learned about Rust** coming from C (1-3 concrete points).
+4. **Something visual to show**: a screenshot, chart or terminal output.
+5. **A draft LinkedIn post** in English (max ~1,300 characters) with a hook in the first line.
+   Honest, educational tone: no hype and no investment advice.
+
+## Current status
+
+Phase 0 in progress:
+- [x] Rust toolchain installed (rustc 1.100.1 stable, with rustfmt and clippy).
+- [x] `cargo init` done; `cargo run` prints "Hello, world!".
+- [x] `README.md` and this file in English.
+- [ ] Empty module structure and project folders.
+- [ ] fmt / clippy / first test.
+- [ ] Devlog entry `docs/devlog/00-setup.md`.

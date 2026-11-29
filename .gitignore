@@ -1,0 +1,5 @@
+# Cargo build output (like .o files and binaries in C)
+/target
+
+# Generated website (rebuilt on every run, deployed by GitHub Actions)
+/public
