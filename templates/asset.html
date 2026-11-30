@@ -6,7 +6,7 @@
       <p class="lead">
         <span class="price">{{ close }}</span>
 {% if !day.text.is_empty() %}        <span class="{{ day.class }}">{{ day.text }} today</span>
-{% endif %}        <span class="sub">Close of {{ date }} · {{ ticker }} · {{ kind }}</span>
+{% endif %}        <span class="sub">Close of {{ date }} · {{ ticker }} · {{ kind }}{% if !currency.is_empty() %} · prices in {{ currency }}{% endif %}</span>
       </p>
 {% if stale %}      <p class="alert">The last update of this asset failed. The figures below may be out of date.</p>
 {% endif %}{% if !unusual.is_empty() %}      <p class="alert alert-info">{{ unusual }}</p>

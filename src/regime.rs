@@ -2,9 +2,12 @@
 //!
 //! Three signals, each scored from 0 (relaxed) to 3 (stressed):
 //!
-//! 1. **Breadth**: share of risk assets (indices and crypto) whose price is
-//!    above its 200-session average. Fewer above = more stress.
+//! 1. **Breadth**: share of risk assets (indices, stocks and crypto) whose
+//!    price is above its 200-session average. Fewer above = more stress.
 //! 2. **Volatility**: median of the volatility percentiles of all assets.
+//!
+//! The caller decides which assets take part: the site passes only the core
+//! ones (see `core` in `assets.toml`).
 //! 3. **VIX**: percentile of the VIX level within its last 10 years.
 //!
 //! The regime comes from the average score of the available signals. There
@@ -128,7 +131,10 @@ pub fn median(values: &[f64]) -> Option<f64> {
 
 /// Whether an asset counts as a "risk asset" for breadth.
 fn is_risk_asset(kind: AssetKind) -> bool {
-    matches!(kind, AssetKind::Index | AssetKind::Crypto)
+    matches!(
+        kind,
+        AssetKind::Index | AssetKind::Stock | AssetKind::Crypto
+    )
 }
 
 /// Assesses the regime from all assets' metrics.

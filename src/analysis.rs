@@ -34,6 +34,14 @@ pub struct AssetMetrics {
     pub short_name: String,
     pub ticker: String,
     pub kind: AssetKind,
+    /// Part of the global picture (regime, heatmap, summary).
+    pub core: bool,
+    /// Home-page table section, e.g. "Markets".
+    #[serde(skip)]
+    pub section: String,
+    /// Currency of the prices, e.g. "USD".
+    #[serde(skip)]
+    pub currency: Option<String>,
     #[serde(skip)]
     pub days_per_year: u32,
     pub last_date: Option<NaiveDate>,
@@ -100,6 +108,9 @@ pub fn analyze(asset: &Asset, series: &Series, stale: bool) -> AssetMetrics {
         short_name: asset.short_name().to_string(),
         ticker: asset.ticker.clone(),
         kind: asset.kind,
+        core: asset.is_core(),
+        section: asset.section().to_string(),
+        currency: asset.currency.clone(),
         days_per_year,
         last_date: last.map(|(date, _)| date),
         last_close: last.map(|(_, close)| close),
@@ -179,12 +190,14 @@ fn window_correlation(a: &[f64], b: &[f64], window: usize, lag: usize) -> Option
     metrics::pearson_correlation(&a[start..end], &b[start..end])
 }
 
-/// Computes the correlation matrix. Level indicators (VIX) are left out:
-/// their changes are not returns. Each pair is aligned on the dates both
-/// assets traded, since markets have different holidays.
-pub fn correlations(assets: &[AnalyzedAsset]) -> Correlations {
+/// Computes the correlation matrix of the given assets (the caller picks
+/// which: the site passes the core ones). Level indicators (VIX) are left
+/// out: their changes are not returns. Each pair is aligned on the dates
+/// both assets traded, since markets have different holidays.
+pub fn correlations(assets: &[&AnalyzedAsset]) -> Correlations {
     let included: Vec<&AnalyzedAsset> = assets
         .iter()
+        .copied()
         .filter(|a| !a.metrics.is_level() && !a.series.is_empty())
         .collect();
     let n = included.len();
@@ -226,6 +239,9 @@ pub fn blank_metrics(id: &str, kind: AssetKind) -> AssetMetrics {
         short_name: id.to_string(),
         ticker: id.to_uppercase(),
         kind,
+        core: true,
+        section: String::from("Markets"),
+        currency: None,
         days_per_year: 252,
         last_date: None,
         last_close: None,
@@ -320,12 +336,13 @@ mod tests {
             metrics: analyze(&asset_with_id(id, kind), &up, false),
             series: Series::new(up.dates().to_vec(), up.closes().to_vec()).unwrap(),
         };
-        let assets = vec![
+        let assets = [
             make("a", "index"),
             make("b", "index"),
             make("v", "level_indicator"),
         ];
-        let c = correlations(&assets);
+        let refs: Vec<&AnalyzedAsset> = assets.iter().collect();
+        let c = correlations(&refs);
         assert_eq!(c.labels.len(), 2); // the level indicator is left out
         assert_eq!(c.now[0][0], Some(1.0));
         assert_eq!(c.now[0][1], c.now[1][0]);

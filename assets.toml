@@ -5,43 +5,88 @@
 #                 Lowercase letters, digits and underscores only.
 #   name          Name shown on the website.
 #   ticker        Symbol at the data provider (Yahoo Finance).
-#   kind          index | commodity | fixed_income | currency | crypto | level_indicator
+#   kind          index | stock | commodity | fixed_income | currency | crypto | level_indicator
+#   currency      Optional. Currency of the prices (e.g. "USD"), shown next to them.
 #   days_per_year Optional. Trading days per year, used to annualize volatility.
 #                 Defaults to 365 for crypto and 252 for everything else.
 #   short_name    Optional. Shorter name for chart labels. Defaults to name.
+#   section       Optional. Heading of the home-page table section the asset is listed
+#                 under. Defaults to "Stocks" for stocks, "Crypto" for crypto and
+#                 "Markets" for the rest. Sections appear in the order of this file.
+#   core          Optional. Core assets make up the "global picture": the market regime,
+#                 the correlation heatmap and the summary. Defaults to true for every
+#                 kind except stock. Other assets get their row and their page.
 #
 # A level_indicator (like the VIX) is shown as a value and a percentile only:
 # no returns or drawdown are computed on it.
+
+# --- Markets: indices, commodities, bonds, currencies and the VIX (core) ---
+# Oil is Brent, not WTI: WTI futures closed at -$37.63 on Apr 20, 2020, and
+# prices must be positive for returns to make sense.
 
 [[asset]]
 id = "sp500"
 name = "S&P 500"
 ticker = "^GSPC"
 kind = "index"
+currency = "USD"
 
 [[asset]]
 id = "nasdaq100"
 name = "Nasdaq 100"
 ticker = "^NDX"
 kind = "index"
+currency = "USD"
 
 [[asset]]
 id = "ibex35"
 name = "IBEX 35"
 ticker = "^IBEX"
 kind = "index"
+currency = "EUR"
 
 [[asset]]
 id = "eurostoxx50"
 name = "Euro Stoxx 50"
 ticker = "^STOXX50E"
 kind = "index"
+currency = "EUR"
+
+[[asset]]
+id = "nikkei225"
+name = "Nikkei 225"
+ticker = "^N225"
+kind = "index"
+currency = "JPY"
 
 [[asset]]
 id = "gold"
 name = "Gold"
 ticker = "GC=F"
 kind = "commodity"
+currency = "USD"
+
+[[asset]]
+id = "silver"
+name = "Silver"
+ticker = "SI=F"
+kind = "commodity"
+currency = "USD"
+
+[[asset]]
+id = "oil"
+name = "Brent crude oil"
+short_name = "Oil"
+ticker = "BZ=F"
+kind = "commodity"
+currency = "USD"
+
+[[asset]]
+id = "copper"
+name = "Copper"
+ticker = "HG=F"
+kind = "commodity"
+currency = "USD"
 
 [[asset]]
 id = "ust_long"
@@ -49,21 +94,198 @@ name = "US long-term Treasuries (TLT)"
 short_name = "Treasuries"
 ticker = "TLT"
 kind = "fixed_income"
+currency = "USD"
 
 [[asset]]
 id = "eurusd"
 name = "EUR/USD"
 ticker = "EURUSD=X"
 kind = "currency"
-
-[[asset]]
-id = "bitcoin"
-name = "Bitcoin"
-ticker = "BTC-USD"
-kind = "crypto"
+currency = "USD"
 
 [[asset]]
 id = "vix"
 name = "VIX (fear index)"
 ticker = "^VIX"
 kind = "level_indicator"
+
+# --- US stocks: banks, then tech ---
+
+[[asset]]
+id = "jpmorgan"
+name = "JPMorgan Chase"
+ticker = "JPM"
+kind = "stock"
+currency = "USD"
+section = "US stocks"
+
+[[asset]]
+id = "goldman"
+name = "Goldman Sachs"
+ticker = "GS"
+kind = "stock"
+currency = "USD"
+section = "US stocks"
+
+[[asset]]
+id = "blackrock"
+name = "BlackRock"
+ticker = "BLK"
+kind = "stock"
+currency = "USD"
+section = "US stocks"
+
+[[asset]]
+id = "apple"
+name = "Apple"
+ticker = "AAPL"
+kind = "stock"
+currency = "USD"
+section = "US stocks"
+
+[[asset]]
+id = "microsoft"
+name = "Microsoft"
+ticker = "MSFT"
+kind = "stock"
+currency = "USD"
+section = "US stocks"
+
+[[asset]]
+id = "nvidia"
+name = "Nvidia"
+ticker = "NVDA"
+kind = "stock"
+currency = "USD"
+section = "US stocks"
+
+# --- European stocks: banks, then tech ---
+
+[[asset]]
+id = "santander"
+name = "Banco Santander"
+short_name = "Santander"
+ticker = "SAN.MC"
+kind = "stock"
+currency = "EUR"
+section = "European stocks"
+
+[[asset]]
+id = "bnp"
+name = "BNP Paribas"
+ticker = "BNP.PA"
+kind = "stock"
+currency = "EUR"
+section = "European stocks"
+
+[[asset]]
+id = "ing"
+name = "ING"
+ticker = "INGA.AS"
+kind = "stock"
+currency = "EUR"
+section = "European stocks"
+
+[[asset]]
+id = "asml"
+name = "ASML"
+ticker = "ASML.AS"
+kind = "stock"
+currency = "EUR"
+section = "European stocks"
+
+[[asset]]
+id = "sap"
+name = "SAP"
+ticker = "SAP.DE"
+kind = "stock"
+currency = "EUR"
+section = "European stocks"
+
+# --- Asian stocks: banks, then tech ---
+
+[[asset]]
+id = "mufg"
+name = "Mitsubishi UFJ Financial"
+short_name = "MUFG"
+ticker = "8306.T"
+kind = "stock"
+currency = "JPY"
+section = "Asian stocks"
+
+[[asset]]
+id = "icbc"
+name = "ICBC"
+ticker = "1398.HK"
+kind = "stock"
+currency = "HKD"
+section = "Asian stocks"
+
+[[asset]]
+id = "dbs"
+name = "DBS Group"
+short_name = "DBS"
+ticker = "D05.SI"
+kind = "stock"
+currency = "SGD"
+section = "Asian stocks"
+
+[[asset]]
+id = "tsmc"
+name = "TSMC"
+ticker = "2330.TW"
+kind = "stock"
+currency = "TWD"
+section = "Asian stocks"
+
+[[asset]]
+id = "samsung"
+name = "Samsung Electronics"
+short_name = "Samsung"
+ticker = "005930.KS"
+kind = "stock"
+currency = "KRW"
+section = "Asian stocks"
+
+[[asset]]
+id = "tencent"
+name = "Tencent"
+ticker = "0700.HK"
+kind = "stock"
+currency = "HKD"
+section = "Asian stocks"
+
+# --- Crypto: only Bitcoin is core; the others move closely with it and
+#     would outweigh the stock indices in the regime. ---
+
+[[asset]]
+id = "bitcoin"
+name = "Bitcoin"
+ticker = "BTC-USD"
+kind = "crypto"
+currency = "USD"
+
+[[asset]]
+id = "ethereum"
+name = "Ethereum"
+ticker = "ETH-USD"
+kind = "crypto"
+currency = "USD"
+core = false
+
+[[asset]]
+id = "bnb"
+name = "BNB"
+ticker = "BNB-USD"
+kind = "crypto"
+currency = "USD"
+core = false
+
+[[asset]]
+id = "cardano"
+name = "Cardano (ADA)"
+short_name = "Cardano"
+ticker = "ADA-USD"
+kind = "crypto"
+currency = "USD"
+core = false

@@ -141,6 +141,10 @@ td.spark { padding-top: 0.2rem; padding-bottom: 0.2rem; }
 /* On narrow screens the table scrolls sideways; keep the asset name in view. */
 .assets tbody th, .assets thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
 .assets tbody th { box-shadow: 1px 0 0 var(--border); }
+/* Section heading rows (Markets, US stocks...): the cell spans the whole row,
+   so the text inside it is what stays in view when scrolling sideways. */
+.assets .section-row th { position: static; box-shadow: none; background: var(--bg); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding-top: 0.9rem; }
+.assets .section-row span { position: sticky; left: 0.7rem; }
 
 /* Key-value grids */
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.75rem; margin: 0; }

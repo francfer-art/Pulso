@@ -42,8 +42,10 @@
               <th scope="col" class="num"><abbr title="Distance from the all-time high">Drawdown</abbr></th>
             </tr>
           </thead>
+{% for section in sections %}
           <tbody>
-{% for row in rows %}
+            <tr class="section-row"><th scope="rowgroup" colspan="{{ columns }}"><span>{{ section.title }}</span></th></tr>
+{% for row in section.rows %}
             <tr>
               <th scope="row">
                 <a href="{{ row.href }}">{{ row.name }}</a>
@@ -61,9 +63,10 @@
             </tr>
 {% endfor %}
           </tbody>
+{% endfor %}
         </table>
       </div>
-      <p class="note">Returns are simple price returns (dividends not included). The VIX is a level, so only its value and percentile are shown. <a href="methodology.html">How each number is computed</a>.</p>
+      <p class="note">Returns are simple price returns in each asset's own currency (dividends not included). The regime, the summary and the correlations use the markets section and Bitcoin; single stocks and other cryptocurrencies are listed for reference. The VIX is a level, so only its value and percentile are shown. <a href="methodology.html">How each number is computed</a>.</p>
     </section>
 
 {% if !heatmap.is_empty() %}    <section aria-labelledby="corr-title">

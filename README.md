@@ -5,9 +5,10 @@
 Pulso (Spanish for "pulse") is a static website that rebuilds itself every day and answers one simple
 question: *is the market calm or under stress right now?*
 
-For a handful of assets (major stock indices, gold, US Treasuries, EUR/USD, Bitcoin and the VIX), it shows
-volatility, trend, drawdowns from previous highs and correlations, and sums it all up in a few
-plain-language sentences.
+For about thirty assets (stock indices, commodities, US Treasuries, EUR/USD, the VIX, large banks and
+tech companies from the US, Europe and Asia, and a few cryptocurrencies), it shows volatility, trend,
+drawdowns from previous highs and correlations, and sums up the main markets in a few plain-language
+sentences.
 
 It is also my first "non-small" Rust project, built and documented in public as a way to learn the language
 coming from C.

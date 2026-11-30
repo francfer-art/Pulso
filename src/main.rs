@@ -138,11 +138,17 @@ fn run_build(config: &Config, cli: &Cli) -> anyhow::Result<()> {
     let assets = analyze_all(config, &cli.data, &status);
     let metrics: Vec<analysis::AssetMetrics> = assets.iter().map(|a| a.metrics.clone()).collect();
 
-    let regime = regime::assess(&metrics);
+    // The global picture (regime, summary, heatmap) uses only the core
+    // assets; the rest get their table row and their page.
+    let core_metrics: Vec<analysis::AssetMetrics> =
+        metrics.iter().filter(|m| m.core).cloned().collect();
+    let core_assets: Vec<&AnalyzedAsset> = assets.iter().filter(|a| a.metrics.core).collect();
+
+    let regime = regime::assess(&core_metrics);
     let as_of = analysis::as_of_date(&metrics);
     let previous = as_of.and_then(|date| snapshot::previous_regime(&cli.data, date));
-    let summary = summary::summarize(&metrics, &regime, previous.map(|(_, r)| r));
-    let correlations = analysis::correlations(&assets);
+    let summary = summary::summarize(&core_metrics, &regime, previous.map(|(_, r)| r));
+    let correlations = analysis::correlations(&core_assets);
     // Last line of defence: never publish a summary that reads like advice.
     if let Some(word) = summary.iter().find_map(|s| summary::find_forbidden(s)) {
         anyhow::bail!("the summary contains the forbidden expression '{word}'; not publishing");

@@ -152,6 +152,7 @@ impl Item {
 struct IndexRow {
     name: String,
     href: String,
+    /// Close date, plus the currency when known: "Nov 27, 2026 · USD".
     date: String,
     close: String,
     returns: Vec<Cell>,
@@ -164,6 +165,12 @@ struct IndexRow {
     unusual: String,
     /// Inline SVG of the last 3 months.
     spark: String,
+}
+
+/// A group of rows in the home-page table, under its own heading.
+struct TableSection {
+    title: String,
+    rows: Vec<IndexRow>,
 }
 
 /// One input of the regime, as shown in the regime card.
@@ -184,7 +191,9 @@ struct CorrelationRow {
 struct IndexPage {
     common: Common,
     as_of: String,
-    rows: Vec<IndexRow>,
+    sections: Vec<TableSection>,
+    /// Columns of the asset table (for the section heading rows).
+    columns: usize,
     regime_label: String,
     regime_slug: String,
     gauge: String,
@@ -204,6 +213,8 @@ struct AssetPage {
     name: String,
     ticker: String,
     kind: String,
+    /// e.g. "USD", or empty.
+    currency: String,
     date: String,
     close: String,
     day: Cell,
@@ -272,7 +283,8 @@ pub fn build_site(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError> {
             "",
         ),
         as_of: as_of.clone(),
-        rows: input.assets.iter().map(index_row).collect(),
+        sections: table_sections(input.assets),
+        columns: ASSET_TABLE_COLUMNS,
         regime_label: regime_label.to_string(),
         regime_slug: input
             .regime
@@ -544,6 +556,36 @@ fn unusual_badge(asset: &AssetMetrics) -> String {
     }
 }
 
+/// Columns of the home-page asset table (keep in sync with `index.html`).
+const ASSET_TABLE_COLUMNS: usize = 12;
+
+/// Groups the rows by section, keeping the order in which sections first
+/// appear in `assets.toml` and the order of the assets within each one.
+fn table_sections(assets: &[AnalyzedAsset]) -> Vec<TableSection> {
+    let mut sections: Vec<TableSection> = Vec::new();
+    for item in assets {
+        let title = &item.metrics.section;
+        // `position` is the index of the first match, like a linear search in C.
+        match sections.iter().position(|s| &s.title == title) {
+            Some(i) => sections[i].rows.push(index_row(item)),
+            None => sections.push(TableSection {
+                title: title.clone(),
+                rows: vec![index_row(item)],
+            }),
+        }
+    }
+    sections
+}
+
+/// The close date followed by the currency, if the asset has one.
+fn date_and_currency(asset: &AssetMetrics) -> String {
+    let date = or_na(asset.last_date.map(format_date));
+    match &asset.currency {
+        Some(currency) => format!("{date} · {currency}"),
+        None => date,
+    }
+}
+
 fn index_row(item: &AnalyzedAsset) -> IndexRow {
     let asset = &item.metrics;
     let (returns, percentile) = if asset.is_level() {
@@ -568,7 +610,7 @@ fn index_row(item: &AnalyzedAsset) -> IndexRow {
     IndexRow {
         name: asset.name.clone(),
         href: format!("assets/{}.html", asset.id),
-        date: or_na(asset.last_date.map(format_date)),
+        date: date_and_currency(asset),
         close: or_na(asset.last_close.map(format_price)),
         returns,
         trend: or_na(asset.trend.map(|t| t.label().to_string())),
@@ -687,6 +729,7 @@ fn asset_page(input: &SiteInput, item: &AnalyzedAsset) -> AssetPage {
         name: asset.name.clone(),
         ticker: asset.ticker.clone(),
         kind: asset.kind.label().replace('_', " "),
+        currency: asset.currency.clone().unwrap_or_default(),
         date,
         close,
         day: if asset.is_level() {
@@ -879,6 +922,26 @@ mod tests {
             .collect()
     }
 
+    #[test]
+    fn table_rows_are_grouped_by_section_in_file_order() {
+        let mut assets = sample_assets();
+        assets[0].metrics.section = String::from("Markets");
+        assets[0].metrics.currency = Some(String::from("USD"));
+        assets[1].metrics.section = String::from("Crypto");
+        // A third asset that belongs to the first section, listed last.
+        let mut extra = sample_assets().remove(0);
+        extra.metrics.name = String::from("Second");
+        assets.push(extra);
+
+        let sections = table_sections(&assets);
+        let titles: Vec<&str> = sections.iter().map(|s| s.title.as_str()).collect();
+        assert_eq!(titles, ["Markets", "Crypto"]);
+        let names: Vec<&str> = sections[0].rows.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(names, ["Rising <Index>", "Second"]);
+        assert!(sections[0].rows[0].date.ends_with(" · USD"));
+        assert!(!sections[0].rows[1].date.contains('·'));
+    }
+
     fn build(dir_name: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("pulso-site-{dir_name}-{}", std::process::id()));
@@ -887,7 +950,8 @@ mod tests {
         let metrics: Vec<AssetMetrics> = assets.iter().map(|a| a.metrics.clone()).collect();
         let regime = crate::regime::assess(&metrics);
         let summary = crate::summary::summarize(&metrics, &regime, None);
-        let correlations = crate::analysis::correlations(&assets);
+        let refs: Vec<&AnalyzedAsset> = assets.iter().collect();
+        let correlations = crate::analysis::correlations(&refs);
         let input = SiteInput {
             assets: &assets,
             regime: &regime,

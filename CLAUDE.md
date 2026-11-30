@@ -65,20 +65,23 @@ metrics, data clearly separated from computation), but **do not implement it**.
 
 ## Assets
 
-Defined in `assets.toml` (editable). Initial tentative list:
+Defined in `assets.toml` (editable): 33 assets in five home-page sections (Nov 30, 2026).
 
-| id | Name | Ticker (Yahoo) | Type |
-|---|---|---|---|
-| sp500 | S&P 500 | `^GSPC` | index |
-| nasdaq100 | Nasdaq 100 | `^NDX` | index |
-| ibex35 | IBEX 35 | `^IBEX` | index |
-| eurostoxx50 | Euro Stoxx 50 | `^STOXX50E` | index |
-| gold | Gold | `GC=F` | commodity |
-| ust_long | US long-term Treasuries (TLT ETF) | `TLT` | fixed income |
-| eurusd | EUR/USD | `EURUSD=X` | currency |
-| bitcoin | Bitcoin | `BTC-USD` | crypto |
-| vix | VIX ("fear index") | `^VIX` | level indicator |
+| Section | Assets (Yahoo ticker) |
+|---|---|
+| Markets | S&P 500 `^GSPC`, Nasdaq 100 `^NDX`, IBEX 35 `^IBEX`, Euro Stoxx 50 `^STOXX50E`, Nikkei 225 `^N225`, gold `GC=F`, silver `SI=F`, Brent `BZ=F`, copper `HG=F`, TLT, EUR/USD `EURUSD=X`, VIX `^VIX` |
+| US stocks | JPMorgan `JPM`, Goldman Sachs `GS`, BlackRock `BLK`, Apple `AAPL`, Microsoft `MSFT`, Nvidia `NVDA` |
+| European stocks | Santander `SAN.MC`, BNP Paribas `BNP.PA`, ING `INGA.AS`, ASML `ASML.AS`, SAP `SAP.DE` |
+| Asian stocks | Mitsubishi UFJ `8306.T`, ICBC `1398.HK`, DBS `D05.SI`, TSMC `2330.TW`, Samsung `005930.KS`, Tencent `0700.HK` |
+| Crypto | Bitcoin `BTC-USD`, Ethereum `ETH-USD`, BNB `BNB-USD`, Cardano `ADA-USD` |
 
+- Per-asset fields: `id`, `name`, `ticker`, `kind` (index | stock | commodity | fixed_income | currency | crypto |
+  level_indicator) and optional `currency`, `short_name`, `days_per_year`, `section`, `core`.
+- **Core assets** (`core`, default true except for stocks; ETH/BNB/ADA set it to false) make up the global
+  picture: regime, summary and correlation heatmap. Others only get their table row and page, so a long
+  list of companies or of Bitcoin-like coins does not outweigh the indices.
+- Prices are in each asset's own currency, with no conversion. Oil is Brent because WTI closed negative
+  (Apr 20, 2020) and validation requires positive prices.
 - The tickers **must be verified** when implementing the download.
 - The **VIX** is a level indicator: no returns or drawdown are computed on it; its value and historical percentile are shown.
 - Days per year for annualization: **252** in general and **365** for crypto (configurable per asset).
@@ -107,6 +110,10 @@ Defined in `assets.toml` (editable). Initial tentative list:
   - Raw closes (not adjusted): ETF returns (TLT) exclude dividends. Adjusted closes rescale the whole
     history after each dividend, which would break incremental merges.
   - Bitcoin's bar for the current UTC day is provisional; the 10-day re-download overlap fixes it next run.
+    The same goes for any market still open when `update` runs (a manual run during European hours stores
+    intraday prices as today's close); the scheduled 22:30 UTC run fixes them.
+  - `close` is split-adjusted: after a split Yahoo rescales the whole history. `update` detects it (the
+    oldest re-downloaded close differs > 10% from the stored one) and downloads the full history again.
 - **Alternative provider with a key** (not implemented): Alpha Vantage free tier is 25 requests/day and
   ~100 recent points per call, with no index symbols (would need ETF proxies such as SPY/QQQ). Enough for
   daily increments after a Yahoo backfill. To add it: implement `PriceSource`, read the key from an
@@ -139,7 +146,8 @@ Exact definitions (also document them on the Methodology page). Let `P_t` be the
 - **Global regime** (documented rules, no "black box"), combining:
   share of risk assets above their 200-day average, median volatility percentile and the VIX percentile.
   Result: **Calm / Normal / Tense / Stressed**, together with the values that led to that conclusion.
-  Exact rules (constants in `regime.rs`): risk assets = indices + crypto. Breadth ≥70% → 0 pts, ≥50% → 1,
+  Exact rules (constants in `regime.rs`), over **core** assets only: risk assets = indices, stocks and crypto
+  (in practice the 5 indices and Bitcoin). Breadth ≥70% → 0 pts, ≥50% → 1,
   ≥30% → 2, else 3. Percentiles (median vol, VIX) <50 → 0, <75 → 1, <90 → 2, else 3. Score = mean of the
   available signals (≥ 2 needed): <0.75 Calm, <1.5 Normal, <2.25 Tense, else Stressed.
 
@@ -334,7 +342,9 @@ go through all remaining phases without stopping; commits are made by the author
 - `build`: metrics → regime → summary (refuses to publish forbidden words) → correlations →
   `data/snapshots/<date>.json` → site in `public/` (home, methodology, 9 asset pages, 404, sitemap, robots,
   OG image). Prints returns/risk tables and the summary in the terminal.
-- Tests: 129, all offline. fmt/clippy clean.
+- Tests: 134, all offline. fmt/clippy clean.
+- Nov 30, 2026: 33 assets (stocks from the US, Europe and Asia, more commodities and crypto), home table
+  grouped by section, currency shown next to prices, `core` flag for the global picture, split detection.
 - Phase 7 pending verification: first push must show green CI and a green "Deploy site"; then run the
   workflow by hand (Actions → Deploy site → Run workflow) to check the update + data commit path.
 - Cloudflare: documented in `docs/deploy.md`; needs a custom domain (author's decision), then the `SITE_URL`

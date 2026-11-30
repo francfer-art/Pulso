@@ -9,12 +9,18 @@
       <h2 id="data-title">Data</h2>
       <p>Daily closing prices come from {{ common.source }}'s public chart endpoint, which is unofficial and may contain errors, gaps or delays. They are downloaded once per weekday after the US market close and stored as CSV files in the <a href="https://github.com/francfer-art/Pulso">public repository</a>.</p>
       <ul>
-        <li>Prices are <strong>not adjusted for dividends</strong>, so returns of the bond ETF (TLT) are price returns only.</li>
-        <li>Bitcoin trades every day; its latest close may be provisional until the end of the UTC day.</li>
+        <li>Prices are <strong>not adjusted for dividends</strong>, so returns of the bond ETF (TLT) and of single stocks are price returns only.</li>
+        <li>Each asset is shown in the currency it trades in (USD, EUR, JPY...). Returns are in that currency, with no conversion.</li>
+        <li>Cryptocurrencies trade every day; their latest close may be provisional until the end of the UTC day.</li>
         <li>Each run checks the data: dates must be in order and unique and prices positive. Daily moves above {{ suspicious_jump }} are logged as possible errors.</li>
         <li>If an asset cannot be updated, it keeps its previous data and is marked <em>Stale data</em>.</li>
       </ul>
       <p>Let <code>P<sub>t</sub></code> be the close on session <code>t</code>.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="core-title">
+      <h2 id="core-title">Core assets</h2>
+      <p>The global picture (the market regime, the text summary and the correlation heatmap) is built from the <strong>core assets</strong>: the markets section (stock indices, commodities, bonds, currencies and the VIX) and Bitcoin. Single stocks and the other cryptocurrencies have their own row and page with every metric, but they do not take part in the global picture: a long list of companies would outweigh the indices, and cryptocurrencies that move closely with Bitcoin would count the same signal several times.</p>
     </section>
 
     <section class="prose" aria-labelledby="returns-title">
@@ -65,8 +71,8 @@
         <table>
           <thead><tr><th scope="col">Signal</th><th scope="col">0 pts</th><th scope="col">1 pt</th><th scope="col">2 pts</th><th scope="col">3 pts</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Share of risk assets (indices and crypto) above their 200-session average</th><td>≥ {{ breadth_thresholds[0] }}</td><td>≥ {{ breadth_thresholds[1] }}</td><td>≥ {{ breadth_thresholds[2] }}</td><td>&lt; {{ breadth_thresholds[2] }}</td></tr>
-            <tr><th scope="row">Median volatility percentile of all assets</th><td>&lt; {{ percentile_thresholds[0] }}</td><td>&lt; {{ percentile_thresholds[1] }}</td><td>&lt; {{ percentile_thresholds[2] }}</td><td>≥ {{ percentile_thresholds[2] }}</td></tr>
+            <tr><th scope="row">Share of core risk assets (stock indices and Bitcoin) above their 200-session average</th><td>≥ {{ breadth_thresholds[0] }}</td><td>≥ {{ breadth_thresholds[1] }}</td><td>≥ {{ breadth_thresholds[2] }}</td><td>&lt; {{ breadth_thresholds[2] }}</td></tr>
+            <tr><th scope="row">Median volatility percentile of the core assets</th><td>&lt; {{ percentile_thresholds[0] }}</td><td>&lt; {{ percentile_thresholds[1] }}</td><td>&lt; {{ percentile_thresholds[2] }}</td><td>≥ {{ percentile_thresholds[2] }}</td></tr>
             <tr><th scope="row">VIX percentile (last 10 years)</th><td>&lt; {{ percentile_thresholds[0] }}</td><td>&lt; {{ percentile_thresholds[1] }}</td><td>&lt; {{ percentile_thresholds[2] }}</td><td>≥ {{ percentile_thresholds[2] }}</td></tr>
           </tbody>
         </table>

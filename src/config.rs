@@ -28,6 +28,12 @@ pub struct Asset {
     days_per_year: Option<u32>,
     /// Optional shorter name for tight spaces (chart labels).
     short_name: Option<String>,
+    /// Optional currency of the prices (e.g. "USD"), shown next to them.
+    pub currency: Option<String>,
+    /// Optional; read it through [`Asset::is_core`].
+    core: Option<bool>,
+    /// Optional; read it through [`Asset::section`].
+    section: Option<String>,
 }
 
 /// What kind of instrument an asset is. In the TOML file it is written in
@@ -36,6 +42,8 @@ pub struct Asset {
 #[serde(rename_all = "snake_case")]
 pub enum AssetKind {
     Index,
+    /// A single company's shares.
+    Stock,
     Commodity,
     FixedIncome,
     Currency,
@@ -49,6 +57,7 @@ impl AssetKind {
     pub fn label(self) -> &'static str {
         match self {
             AssetKind::Index => "index",
+            AssetKind::Stock => "stock",
             AssetKind::Commodity => "commodity",
             AssetKind::FixedIncome => "fixed_income",
             AssetKind::Currency => "currency",
@@ -71,6 +80,25 @@ impl Asset {
             (Some(days), _) => days,
             (None, AssetKind::Crypto) => 365,
             (None, _) => 252,
+        }
+    }
+
+    /// Whether the asset is part of the "global picture": the regime, the
+    /// correlation heatmap and the summary. The file decides; by default
+    /// every asset is core except single stocks, so that a long list of
+    /// companies does not outweigh the indices.
+    pub fn is_core(&self) -> bool {
+        self.core.unwrap_or(self.kind != AssetKind::Stock)
+    }
+
+    /// Heading of the home-page table section the asset is listed under:
+    /// the value from the file, or "Stocks", "Crypto" or "Markets" by kind.
+    pub fn section(&self) -> &str {
+        match (&self.section, self.kind) {
+            (Some(section), _) => section,
+            (None, AssetKind::Stock) => "Stocks",
+            (None, AssetKind::Crypto) => "Crypto",
+            (None, _) => "Markets",
         }
     }
 }
@@ -156,6 +184,9 @@ fn validate(config: &Config) -> Result<(), ConfigError> {
         if asset.ticker.trim().is_empty() {
             return Err(invalid("ticker is empty"));
         }
+        if asset.section.as_ref().is_some_and(|s| s.trim().is_empty()) {
+            return Err(invalid("section is empty"));
+        }
         if asset.days_per_year == Some(0) {
             return Err(invalid("days_per_year must be greater than zero"));
         }
@@ -178,7 +209,12 @@ mod tests {
     #[test]
     fn repository_assets_file_is_valid() {
         let config = load_config(Path::new(ASSETS_FILE)).unwrap();
-        assert_eq!(config.assets.len(), 9);
+        assert_eq!(config.assets.len(), 33);
+        let apple = config.assets.iter().find(|a| a.id == "apple").unwrap();
+        assert_eq!(apple.kind, AssetKind::Stock);
+        assert!(!apple.is_core());
+        let ethereum = config.assets.iter().find(|a| a.id == "ethereum").unwrap();
+        assert!(!ethereum.is_core());
         let vix = config.assets.iter().find(|a| a.id == "vix").unwrap();
         assert_eq!(vix.kind, AssetKind::LevelIndicator);
         let bitcoin = config.assets.iter().find(|a| a.id == "bitcoin").unwrap();
@@ -215,8 +251,27 @@ mod tests {
 
     #[test]
     fn unknown_kind_is_rejected() {
-        let err = parse_config(&asset_toml("a", "stock", "")).unwrap_err();
+        let err = parse_config(&asset_toml("a", "bond", "")).unwrap_err();
         assert!(matches!(err, ConfigError::Parse(_)));
+    }
+
+    #[test]
+    fn core_and_section_defaults_and_overrides() {
+        let text = asset_toml("a", "index", "")
+            + &asset_toml("b", "stock", "")
+            + &asset_toml("c", "crypto", "core = false")
+            + &asset_toml("d", "stock", "core = true\nsection = \"US stocks\"");
+        let config = parse_config(&text).unwrap();
+        let core: Vec<bool> = config.assets.iter().map(Asset::is_core).collect();
+        assert_eq!(core, [true, false, false, true]);
+        let sections: Vec<&str> = config.assets.iter().map(Asset::section).collect();
+        assert_eq!(sections, ["Markets", "Stocks", "Crypto", "US stocks"]);
+    }
+
+    #[test]
+    fn empty_section_is_rejected() {
+        let err = parse_config(&asset_toml("a", "stock", "section = \" \"")).unwrap_err();
+        assert!(matches!(err, ConfigError::Invalid { .. }));
     }
 
     #[test]

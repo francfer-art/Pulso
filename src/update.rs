@@ -25,6 +25,12 @@ use crate::format::format_signed_percent;
 /// "today" bar is still moving when the daily job runs).
 const OVERLAP_DAYS: u64 = 10;
 
+/// If the provider now reports a day we already had at a price this much
+/// different, it has rescaled its whole history: Yahoo adjusts past prices
+/// after a stock split (a 10-for-1 split divides every old close by 10).
+/// Merging would then mix two scales, so the full history is downloaded again.
+const RESCALE_TOLERANCE: f64 = 0.10;
+
 /// Pause between two assets, to be gentle with the provider.
 pub const PAUSE_BETWEEN_ASSETS: Duration = Duration::from_secs(1);
 
@@ -126,6 +132,25 @@ pub struct AssetUpdate {
     pub last_date: Option<NaiveDate>,
     /// Suspicious daily moves in the freshly downloaded range.
     pub jumps: Vec<Jump>,
+    /// The provider had rescaled the history (split), so it was replaced.
+    pub rescaled: bool,
+}
+
+/// Whether the oldest downloaded day that was already stored disagrees with
+/// the stored close by more than [`RESCALE_TOLERANCE`]. The oldest one is
+/// used because recent closes may legitimately change (provisional bars).
+fn history_was_rescaled(stored: &Series, fetched: &Series) -> bool {
+    fetched
+        .dates()
+        .iter()
+        .zip(fetched.closes())
+        // Dates are sorted, so a binary search finds the stored day (bsearch in C).
+        .find_map(|(date, &new)| {
+            let i = stored.dates().binary_search(date).ok()?;
+            let old = stored.closes()[i];
+            Some((new / old - 1.0).abs() > RESCALE_TOLERANCE)
+        })
+        .unwrap_or(false)
 }
 
 /// Downloads what is missing for one asset and saves the merged history.
@@ -146,18 +171,26 @@ pub fn update_asset(
     // Refuse to build on top of a broken history.
     data::validate(&stored)?;
 
-    let from = match stored.last() {
+    let mut from = match stored.last() {
         Some((last_date, _)) => last_date
             .checked_sub_days(Days::new(OVERLAP_DAYS))
             .unwrap_or(last_date),
         None => full_history_start(),
     };
-    let fetched = fetch_with_retry(source, &asset.ticker, from, today, policy)?;
+    let mut fetched = fetch_with_retry(source, &asset.ticker, from, today, policy)?;
     if stored.is_empty() && fetched.is_empty() {
         return Err(UpdateError::NoData);
     }
 
-    let merged = data::merge(&stored, &fetched);
+    let rescaled = history_was_rescaled(&stored, &fetched);
+    let merged = if rescaled {
+        // Start over: the new full history replaces the stored one.
+        from = full_history_start();
+        fetched = fetch_with_retry(source, &asset.ticker, from, today, policy)?;
+        data::merge(&Series::empty(), &fetched)
+    } else {
+        data::merge(&stored, &fetched)
+    };
     let jumps = data::validate(&merged)?
         .into_iter()
         .filter(|jump| jump.date >= from) // only warn about new data
@@ -171,6 +204,7 @@ pub fn update_asset(
         total_rows: merged.len(),
         last_date: merged.last().map(|(date, _)| date),
         jumps,
+        rescaled,
     })
 }
 
@@ -202,6 +236,12 @@ pub fn update_all(
                     "  {:<12} ok      +{} rows ({} total, last {last})",
                     asset.id, update.new_rows, update.total_rows
                 );
+                if update.rescaled {
+                    println!(
+                        "  {:<12} note: the provider rescaled past prices (a split?); history downloaded again",
+                        asset.id
+                    );
+                }
                 for jump in &update.jumps {
                     eprintln!(
                         "  {:<12} warning: {} moved {} in one day; check for a data error",
@@ -333,6 +373,42 @@ mod tests {
         let stored = data::read_csv(&prices_path(&dir, "x")).unwrap();
         assert_eq!(stored.closes(), [100.0, 101.5, 102.0]);
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn rescaled_history_is_downloaded_again() {
+        let dir = temp_dir("rescaled");
+        let a = asset("x");
+        let mut source = FakeSource::new(&[("2026-01-02", 1000.0), ("2026-01-05", 1010.0)]);
+        update_asset(&source, &a, &dir, date("2026-01-05"), NO_WAIT).unwrap();
+
+        // A 10-for-1 split: the provider divides every past close by 10.
+        source.rows = vec![
+            (date("2026-01-02"), 100.0),
+            (date("2026-01-05"), 101.0),
+            (date("2026-01-06"), 102.0),
+        ];
+        let update = update_asset(&source, &a, &dir, date("2026-01-06"), NO_WAIT).unwrap();
+        assert!(update.rescaled);
+        assert_eq!(source.last_from.get(), Some(full_history_start()));
+
+        let stored = data::read_csv(&prices_path(&dir, "x")).unwrap();
+        assert_eq!(stored.closes(), [100.0, 101.0, 102.0]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn small_corrections_are_not_a_rescale() {
+        let old = Series::new(
+            vec![date("2026-01-02"), date("2026-01-05")],
+            vec![100.0, 101.0],
+        );
+        let new = Series::new(vec![date("2026-01-05")], vec![101.5]);
+        assert!(!history_was_rescaled(&old.unwrap(), &new.unwrap()));
+        // Nothing in common (first download): not a rescale either.
+        let empty = Series::empty();
+        let fresh = Series::new(vec![date("2026-01-05")], vec![50.0]).unwrap();
+        assert!(!history_was_rescaled(&empty, &fresh));
     }
 
     #[test]
