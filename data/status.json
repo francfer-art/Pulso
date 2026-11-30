@@ -1,30 +1,30 @@
 {
-  "updated_at": "2026-11-29T16:44:31.418830Z",
+  "updated_at": "2026-11-30T10:02:22.753249030Z",
   "source": "Yahoo Finance",
   "assets": {
     "bitcoin": {
       "ok": true,
-      "last_date": "2026-11-29",
+      "last_date": "2026-11-30",
       "error": null
     },
     "eurostoxx50": {
       "ok": true,
-      "last_date": "2026-11-27",
+      "last_date": "2026-11-30",
       "error": null
     },
     "eurusd": {
       "ok": true,
-      "last_date": "2026-11-27",
+      "last_date": "2026-11-30",
       "error": null
     },
     "gold": {
       "ok": true,
-      "last_date": "2026-11-27",
+      "last_date": "2026-11-30",
       "error": null
     },
     "ibex35": {
       "ok": true,
-      "last_date": "2026-11-27",
+      "last_date": "2026-11-30",
       "error": null
     },
     "nasdaq100": {
@@ -44,7 +44,7 @@
     },
     "vix": {
       "ok": true,
-      "last_date": "2026-11-27",
+      "last_date": "2026-11-30",
       "error": null
     }
   }

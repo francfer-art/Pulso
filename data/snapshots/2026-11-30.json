@@ -1,0 +1,304 @@
+{
+  "date": "2026-11-30",
+  "regime": {
+    "regime": "Stressed",
+    "score": 2.3333333333333335,
+    "risk_above": 1,
+    "risk_total": 5,
+    "breadth": {
+      "value": 0.2,
+      "points": 3
+    },
+    "volatility": {
+      "value": 88.61111111111111,
+      "points": 2
+    },
+    "vix": {
+      "value": 81.30952380952381,
+      "points": 2
+    }
+  },
+  "summary": [
+    "Volatility is in the top 10% of the last 10 years for 3 of 8 assets, highest for Nasdaq 100 (98th percentile).",
+    "Overall, the market regime is Stressed: 1 of 5 risk assets is above its 200-session average, the median volatility percentile is 89 and the VIX is at its 81st percentile.",
+    "The deepest drawdown belongs to US long-term Treasuries (TLT), 52.6% below its all-time high.",
+    "Closest to its all-time high: IBEX 35, 4.0% below it.",
+    "Over the last month, IBEX 35 had the strongest return (+4.1%) and Bitcoin the weakest (-23.3%)."
+  ],
+  "assets": [
+    {
+      "id": "sp500",
+      "name": "S&P 500",
+      "ticker": "^GSPC",
+      "kind": "index",
+      "last_date": "2026-11-27",
+      "last_close": 7297.490234375,
+      "stale": false,
+      "returns": {
+        "day": 0.015970202713969872,
+        "week": 0.05601711191375025,
+        "month": -0.05504750445517281,
+        "ytd": 0.06602735145350969,
+        "year": 0.07117395254161973
+      },
+      "vol_short": 0.3246757443527237,
+      "vol_long": 0.20363373996247935,
+      "vol_percentile": 97.14285714285714,
+      "sma_short": 7595.72140625,
+      "sma_long": 7354.270961914062,
+      "sma_long_slope": 0.0065395489043753585,
+      "trend": "sideways",
+      "drawdown": {
+        "current": -0.066689422936834,
+        "max": -0.5677538774277282,
+        "peak_date": "2026-10-06",
+        "days_since_peak": 52
+      },
+      "move_z": 1.6825090495916963,
+      "level_percentile": null
+    },
+    {
+      "id": "nasdaq100",
+      "name": "Nasdaq 100",
+      "ticker": "^NDX",
+      "kind": "index",
+      "last_date": "2026-11-27",
+      "last_close": 26726.390625,
+      "stale": false,
+      "returns": {
+        "day": 0.02608718212857175,
+        "week": 0.06781779059555815,
+        "month": -0.0986477851353259,
+        "ytd": 0.058477220200027435,
+        "year": 0.0590186926050007
+      },
+      "vol_short": 0.48280289995259035,
+      "vol_long": 0.3131022935016987,
+      "vol_percentile": 97.93650793650794,
+      "sma_short": 29009.791796875,
+      "sma_long": 28098.604208984376,
+      "sma_long_slope": 0.006659984993428347,
+      "trend": "sideways",
+      "drawdown": {
+        "current": -0.1440562474506517,
+        "max": -0.8289721157242125,
+        "peak_date": "2026-10-06",
+        "days_since_peak": 52
+      },
+      "move_z": 1.764602731337759,
+      "level_percentile": null
+    },
+    {
+      "id": "ibex35",
+      "name": "IBEX 35",
+      "ticker": "^IBEX",
+      "kind": "index",
+      "last_date": "2026-11-30",
+      "last_close": 19415.099609375,
+      "stale": false,
+      "returns": {
+        "day": 0.0014700876158919574,
+        "week": 0.012199509140009335,
+        "month": 0.04086223604845296,
+        "ytd": 0.12175428032473623,
+        "year": 0.1859011991874744
+      },
+      "vol_short": 0.22525780451805663,
+      "vol_long": 0.18306266026091547,
+      "vol_percentile": 89.2063492063492,
+      "sma_short": 19293.5300390625,
+      "sma_long": 18840.7845703125,
+      "sma_long_slope": 0.008212361211914487,
+      "trend": "up",
+      "drawdown": {
+        "current": -0.03950310758256326,
+        "max": -0.6264635775330548,
+        "peak_date": "2026-08-11",
+        "days_since_peak": 111
+      },
+      "move_z": 0.13446967157692652,
+      "level_percentile": null
+    },
+    {
+      "id": "eurostoxx50",
+      "name": "Euro Stoxx 50",
+      "ticker": "^STOXX50E",
+      "kind": "index",
+      "last_date": "2026-11-30",
+      "last_close": 6109.10009765625,
+      "stale": false,
+      "returns": {
+        "day": 0.0032680650504919306,
+        "week": 0.005700889392440844,
+        "month": -0.0036223842417445473,
+        "ytd": 0.05397998544141491,
+        "year": 0.07779057118234611
+      },
+      "vol_short": 0.23111782042240414,
+      "vol_long": 0.1726291448064926,
+      "vol_percentile": 88.01587301587301,
+      "sma_short": 6191.77681640625,
+      "sma_long": 6129.914350585937,
+      "sma_long_slope": 0.0033940901300912873,
+      "trend": "sideways",
+      "drawdown": {
+        "current": -0.0674866822803093,
+        "max": -0.6028629181168906,
+        "peak_date": "2026-08-11",
+        "days_since_peak": 111
+      },
+      "move_z": 0.31675570311909645,
+      "level_percentile": null
+    },
+    {
+      "id": "gold",
+      "name": "Gold",
+      "ticker": "GC=F",
+      "kind": "commodity",
+      "last_date": "2026-11-30",
+      "last_close": 3684.0,
+      "stale": false,
+      "returns": {
+        "day": 0.012199115604030641,
+        "week": 0.00892810936302113,
+        "month": -0.05511808656964157,
+        "ytd": -0.15136718409488348,
+        "year": -0.13417469633757495
+      },
+      "vol_short": 0.35691790047847216,
+      "vol_long": 0.24929977924275226,
+      "vol_percentile": 97.5,
+      "sma_short": 4034.3799853515625,
+      "sma_long": 4409.35849609375,
+      "sma_long_slope": -0.024330886319282374,
+      "trend": "down",
+      "drawdown": {
+        "current": -0.3073104565949415,
+        "max": -0.44363844125895235,
+        "peak_date": "2026-01-29",
+        "days_since_peak": 305
+      },
+      "move_z": 0.6570856749140542,
+      "level_percentile": null
+    },
+    {
+      "id": "ust_long",
+      "name": "US long-term Treasuries (TLT)",
+      "ticker": "TLT",
+      "kind": "fixed_income",
+      "last_date": "2026-11-27",
+      "last_close": 81.2699966430664,
+      "stale": false,
+      "returns": {
+        "day": -0.011794762231267741,
+        "week": -0.0022099485809700115,
+        "month": -0.004410150955095005,
+        "ytd": -0.06757694781515367,
+        "year": -0.10337602393730971
+      },
+      "vol_short": 0.11888107310600071,
+      "vol_long": 0.11341451389521515,
+      "vol_percentile": 48.57142857142857,
+      "sma_short": 80.12059982299805,
+      "sma_long": 84.00034992218018,
+      "sma_long_slope": -0.007720259900794835,
+      "trend": "down",
+      "drawdown": {
+        "current": -0.5263158292609436,
+        "max": -0.5505624682720012,
+        "peak_date": "2020-08-04",
+        "days_since_peak": 2306
+      },
+      "move_z": -1.8846724596249411,
+      "level_percentile": null
+    },
+    {
+      "id": "eurusd",
+      "name": "EUR/USD",
+      "ticker": "EURUSD=X",
+      "kind": "currency",
+      "last_date": "2026-11-30",
+      "last_close": 1.090274691581726,
+      "stale": false,
+      "returns": {
+        "day": -0.006323601790073741,
+        "week": -0.006269078842646603,
+        "month": -0.02504366090927901,
+        "ytd": -0.07189276849811299,
+        "year": -0.060096020198422306
+      },
+      "vol_short": 0.061642020054135015,
+      "vol_long": 0.04769030152469317,
+      "vol_percentile": 44.08730158730159,
+      "sma_short": 1.1175732445716857,
+      "sma_long": 1.1479936093091965,
+      "sma_long_slope": -0.006927282179780447,
+      "trend": "down",
+      "drawdown": {
+        "current": -0.3180659287630313,
+        "max": -0.39978703650129654,
+        "peak_date": "2008-04-22",
+        "days_since_peak": 6796
+      },
+      "move_z": -1.8040556149226337,
+      "level_percentile": null
+    },
+    {
+      "id": "bitcoin",
+      "name": "Bitcoin",
+      "ticker": "BTC-USD",
+      "kind": "crypto",
+      "last_date": "2026-11-30",
+      "last_close": 59196.26171875,
+      "stale": false,
+      "returns": {
+        "day": -0.012728972975762032,
+        "week": -0.03291439725764089,
+        "month": -0.23319127477351065,
+        "ytd": -0.3235395446709395,
+        "year": -0.34513289518353274
+      },
+      "vol_short": 0.4580486579008947,
+      "vol_long": 0.3857105198957245,
+      "vol_percentile": 36.3013698630137,
+      "sma_short": 72829.130546875,
+      "sma_long": 71499.28478515625,
+      "sma_long_slope": -0.022376160675537826,
+      "trend": "down",
+      "drawdown": {
+        "current": -0.5254904960595739,
+        "max": -0.8339900882218974,
+        "peak_date": "2025-10-06",
+        "days_since_peak": 420
+      },
+      "move_z": -0.5500518603618777,
+      "level_percentile": null
+    },
+    {
+      "id": "vix",
+      "name": "VIX (fear index)",
+      "ticker": "^VIX",
+      "kind": "level_indicator",
+      "last_date": "2026-11-30",
+      "last_close": 23.399999618530273,
+      "stale": false,
+      "returns": {
+        "day": null,
+        "week": null,
+        "month": null,
+        "ytd": null,
+        "year": null
+      },
+      "vol_short": null,
+      "vol_long": null,
+      "vol_percentile": null,
+      "sma_short": null,
+      "sma_long": null,
+      "sma_long_slope": null,
+      "trend": null,
+      "drawdown": null,
+      "move_z": null,
+      "level_percentile": 81.30952380952381
+    }
+  ]
+}
