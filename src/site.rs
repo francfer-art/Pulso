@@ -17,7 +17,7 @@ use crate::analysis::{
     SMA_LONG, SMA_SHORT, VOL_LONG, VOL_SHORT,
 };
 use crate::analysis::{CORRELATION_LAG, CORRELATION_WINDOW, Correlations};
-use crate::charts::{self, Line};
+use crate::charts::{self, Line, Marker, MarkerShape};
 use crate::data::SUSPICIOUS_JUMP;
 use crate::format::{
     NOT_AVAILABLE, format_date, format_datetime, format_number, format_percent, format_price,
@@ -244,6 +244,18 @@ struct QuantRow {
     growth: String,
 }
 
+/// One entry or exit of the rule, newest first.
+struct DecisionRow {
+    date: String,
+    decision: String,
+    /// "▲" or "▼", matching the chart markers.
+    symbol: &'static str,
+    close: String,
+    average: String,
+    /// For exits: price change while the rule was in the market.
+    change: Cell,
+}
+
 /// One market on the quant analysis page.
 struct QuantAsset {
     id: String,
@@ -255,6 +267,11 @@ struct QuantAsset {
     chart: String,
     rows: Vec<QuantRow>,
     notes: Vec<String>,
+    /// Where the filter stands at the last close, in one sentence.
+    position: String,
+    /// Recent price, average and the filter's entries and exits.
+    decisions_chart: String,
+    decisions: Vec<DecisionRow>,
 }
 
 #[derive(Template)]
@@ -861,7 +878,113 @@ fn quant_asset(asset: &AssetResults) -> QuantAsset {
         chart: growth_chart(asset),
         rows,
         notes,
+        position: lab::describe_position(asset).unwrap_or_default(),
+        decisions_chart: decisions_chart(asset),
+        decisions: decision_rows(asset),
     }
+}
+
+/// Calendar days shown in the chart of recent decisions (about 2 years).
+const DECISIONS_CHART_DAYS: u64 = 730;
+/// Rows in the table of latest decisions.
+const DECISIONS_SHOWN: usize = 8;
+
+/// The latest entries and exits of the filter, newest first.
+fn decision_rows(asset: &AssetResults) -> Vec<DecisionRow> {
+    let switches = &asset.switches;
+    let price = |i: usize| or_na(asset.closes.get(i).map(|c| format_price(*c)));
+    let average = |i: usize| or_na(asset.average.get(i).copied().flatten().map(format_price));
+    switches
+        .iter()
+        .enumerate()
+        .rev()
+        .take(DECISIONS_SHOWN)
+        .map(|(k, switch)| {
+            // For an exit, the stay that it closed: from the previous entry.
+            let change = match (switch.change, k.checked_sub(1).map(|j| &switches[j])) {
+                (lab::positions::Change::Left, Some(entry)) => Cell::signed(
+                    lab::positions::change_while_in(&asset.closes, entry, switch),
+                ),
+                _ => Cell::plain(String::new()),
+            };
+            DecisionRow {
+                date: format_date(switch.date),
+                decision: switch.change.label().to_string(),
+                symbol: match switch.change {
+                    lab::positions::Change::Entered => "▲",
+                    lab::positions::Change::Left => "▼",
+                },
+                close: price(switch.index),
+                average: average(switch.index),
+                change,
+            }
+        })
+        .collect()
+}
+
+/// Price and moving average over the last two years, with ▲ where the
+/// filter entered the market and ▼ where it left.
+fn decisions_chart(asset: &AssetResults) -> String {
+    let Some(last) = asset.dates.last() else {
+        return String::new();
+    };
+    let cutoff = *last - chrono::Days::new(DECISIONS_CHART_DAYS);
+    let start = asset.dates.partition_point(|d| *d < cutoff);
+    let dates = &asset.dates[start..];
+    let price: Vec<Option<f64>> = asset.closes[start..].iter().map(|&c| Some(c)).collect();
+    let average = &asset.average[start..];
+
+    let markers: Vec<Marker> = asset
+        .switches
+        .iter()
+        .filter(|s| s.index >= start)
+        .filter_map(|s| {
+            let close = *asset.closes.get(s.index)?;
+            Some(Marker {
+                index: s.index - start,
+                value: close,
+                shape: match s.change {
+                    lab::positions::Change::Entered => MarkerShape::Up,
+                    lab::positions::Change::Left => MarkerShape::Down,
+                },
+                label: format!(
+                    "{}: {} (close {})",
+                    s.change.label(),
+                    format_date(s.date),
+                    format_price(close)
+                ),
+            })
+        })
+        .collect();
+    let entries = markers
+        .iter()
+        .filter(|m| m.shape == MarkerShape::Up)
+        .count();
+    charts::line_chart_with_markers(
+        &format!("decisions-{}", asset.id),
+        dates,
+        &[
+            Line {
+                values: &price,
+                class: "line-price",
+            },
+            Line {
+                values: average,
+                class: "line-ma-long",
+            },
+        ],
+        &markers,
+        &format!(
+            "{}: dividend-adjusted price and its {}-session average, last two years",
+            asset.name,
+            lab::FILTER_WINDOW
+        ),
+        &format!(
+            "The {} entered the market {entries} times and left it {} times in this period.",
+            Rule::Filter.label(),
+            markers.len() - entries
+        ),
+    )
 }
 
 /// Growth of 1 for the rules drawn on the chart, on a logarithmic scale.
@@ -1199,6 +1322,9 @@ mod tests {
             html.contains("looks like a data error"),
             "bad prints are disclosed"
         );
+        assert!(html.contains("As of the close of"), "current position");
+        assert!(html.contains("Entered the market"), "decisions table");
+        assert!(html.contains(r#"class="marker-up""#), "chart markers");
         assert!(html.contains(r#"href="../style.css""#));
         // Descriptive only: none of the forbidden expressions.
         assert_eq!(crate::summary::find_forbidden(&html), None);

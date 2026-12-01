@@ -4,7 +4,7 @@
     <section class="intro prose">
       <h1>Quant analysis <span class="soon-tag">Preview</span></h1>
       <p class="lead">How simple, well-known rules would have behaved in the past, measured with an honest backtest: trading costs included, no hindsight, dividends and interest counted.</p>
-      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> Early preview: one rule, one parameter and no overfitting tests yet, so a rule that looks better here may simply have been lucky. Statistical tests, more rules and Monte Carlo simulations are on the way.</p>
+      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> The entries and exits below show what a mechanical rule did and where it stands; they are a description, not advice. Early preview: one rule, one parameter and no overfitting tests yet, so a rule that looks better here may simply have been lucky. Statistical tests, more rules and Monte Carlo simulations are on the way.</p>
     </section>
 
     <section class="prose" aria-labelledby="rules-title">
@@ -60,7 +60,39 @@
         </table>
       </div>
 {% for note in asset.notes %}      <p class="note">{{ note }}</p>
-{% endfor %}    </section>
+{% endfor %}
+      <h3>Entries and exits of the {{ filter_window }}-day filter</h3>
+{% if !asset.position.is_empty() %}      <p class="position">{{ asset.position }}</p>
+{% endif %}{% if !asset.decisions_chart.is_empty() %}      <figure class="chart">
+        {{ asset.decisions_chart|safe }}
+        <figcaption class="legend"><span><i class="l-price"></i>Price (dividend-adjusted)</span><span><i class="l-ma-long"></i>{{ filter_window }}-session average</span><span><b class="mk-up">▲</b>Entered</span><span><b class="mk-down">▼</b>Left</span><span>Last two years</span></figcaption>
+      </figure>
+{% endif %}{% if !asset.decisions.is_empty() %}      <details class="data-table">
+        <summary>Latest decisions</summary>
+        <div class="table-scroll" role="region" aria-label="{{ asset.name }}: latest decisions of the rule" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Decided on</th>
+                <th scope="col">Decision</th>
+                <th scope="col" class="num">Close</th>
+                <th scope="col" class="num">{{ filter_window }}-session average</th>
+                <th scope="col" class="num"><abbr title="Price change from the entry to this exit, both carried out at the next close, before costs">Change while in</abbr></th>
+              </tr>
+            </thead>
+            <tbody>
+{% for d in asset.decisions %}              <tr>
+                <th scope="row">{{ d.date }}</th>
+                <td><span aria-hidden="true">{{ d.symbol }}</span> {{ d.decision }}</td>
+                <td class="num">{{ d.close }}</td>
+                <td class="num">{{ d.average }}</td>
+                <td class="num {{ d.change.class }}">{{ d.change.text }}</td>
+              </tr>
+{% endfor %}            </tbody>
+          </table>
+        </div>
+      </details>
+{% endif %}    </section>
 {% endfor %}
     <section class="prose" aria-labelledby="measures-title">
       <h2 id="measures-title">What the columns mean</h2>

@@ -56,7 +56,8 @@ metrics, data clearly separated from computation), but **do not implement it**.
 - **Automate** the daily run with GitHub Actions and publish on GitHub Pages.
 
 ### Out of scope (unless the author asks)
-- Buy/sell signals, recommendations, price targets or "predictions".
+- Buy/sell signals, recommendations, price targets or "predictions". (The strategy lab describes what its
+  rules did and where they stand, as history; see "Strategy lab" below.)
 - Real-time or intraday data.
 - Backend, database, user accounts.
 - JavaScript frameworks. The site works **without JavaScript**; at most, minimal optional JS for tooltips.
@@ -200,7 +201,8 @@ src/
   format.rs      # number, percentage and date formatting
   report.rs      # plain-text terminal table (returns per asset)
   lab/           # strategy lab (pure): engine (weights → returns), cash (T-bill returns),
-                 # clean (bad-print filter), rules (L1 rules), stats (summary), mod (comparison table)
+                 # clean (bad-print filter), rules (L1 rules), stats (summary), positions (entries/exits),
+                 # mod (comparison, position sentence, terminal table)
 templates/       # askama templates (.html)
 static/          # style.css, favicon
 assets.toml
@@ -288,6 +290,12 @@ is luck or overfitting", with the academic tools for it, written by hand over `&
 **Principles**
 - Educational, never advice: "how would this rule have behaved historically?". No rankings of winners; show
   distributions, uncertainty and caveats. Every text is covered by the forbidden-words test.
+- **Entries and exits are described, never recommended** (author's request, Dec 1, 2026): each rule shows
+  where it entered and left the market (▲/▼ on a 2-year chart, a table of its latest decisions with the price
+  change of each stay) and one sentence on where it stands at the last close ("is in / out of the market",
+  "decided to leave, to be carried out at the next close"). Never "signal", "buy", "sell", "now is the time".
+  `lab::positions` works for any single-asset rule; each later phase adds its evidence next to it
+  (L2 statistics, L3 more rules, L4/L5 how reliable each rule's decisions have been).
 - No look-ahead (tested), costs always included, robustness checks before any conclusion.
 - Pure functions, offline tests with hand-computed examples, reusing `metrics.rs`.
 
@@ -365,7 +373,7 @@ go through all remaining phases without stopping; commits are made by the author
 - `build`: metrics → regime → summary (refuses to publish forbidden words) → correlations →
   `data/snapshots/<date>.json` → site in `public/` (home, methodology, one page per asset, quant analysis
   preview, 404, sitemap, robots, OG image). Prints returns/risk tables and the summary in the terminal.
-- Tests: 161, all offline. fmt/clippy clean.
+- Tests: 166, all offline. fmt/clippy clean.
 - Nov 30, 2026: 33 assets (stocks from the US, Europe and Asia, more commodities and crypto), home table
   grouped by section, currency shown next to prices, `core` flag for the global picture, split detection.
 - Phase 7 pending verification: first push must show green CI and a green "Deploy site"; then run the
@@ -376,5 +384,7 @@ go through all remaining phases without stopping; commits are made by the author
   and without costs) and cash on 11 total-return series. The same results are on the site as an early
   preview (`quant/index.html`: growth-of-1 charts on a log scale, tables, data-error notes), linked from the
   nav as "Quant analysis · Preview" (`.nav-preview`). The benchmark is labelled "Always invested", not
-  "Buy & hold", because "buy" is a forbidden word on the site. Next: L2 (performance statistics).
+  "Buy & hold", because "buy" is a forbidden word on the site. Each market also shows the filter's entries
+  and exits (chart with ▲/▼ markers, latest decisions, current position sentence); `pulso lab` prints the
+  same sentences. Next: L2 (performance statistics).
 - Cloudflare + custom domain: postponed by the author.

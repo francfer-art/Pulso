@@ -6,12 +6,14 @@
 pub mod cash;
 pub mod clean;
 pub mod engine;
+pub mod positions;
 pub mod rules;
 pub mod stats;
 
 use chrono::NaiveDate;
 
 use crate::format::{NOT_AVAILABLE, format_date, format_percent, format_signed_percent};
+use crate::metrics;
 use crate::report::{Align, render_table};
 use engine::{BacktestError, Settings, daily_returns};
 use rules::Targets;
@@ -75,6 +77,12 @@ pub struct AssetResults {
     pub dates: Vec<NaiveDate>,
     pub rules: Vec<RuleResult>,
     pub spikes: Vec<clean::Spike>,
+    /// Closes of the window (cleaned, dividend-adjusted), aligned with `dates`.
+    pub closes: Vec<f64>,
+    /// The filter's moving average over the window, aligned with `dates`.
+    pub average: Vec<Option<f64>>,
+    /// Entries and exits of the filter; indices point into `dates`.
+    pub switches: Vec<positions::Switch>,
 }
 
 /// Runs the L1 rules on one asset. All of them are evaluated from the same
@@ -95,6 +103,7 @@ pub fn compare_rules(asset: &LabAsset) -> Result<Option<AssetResults>, BacktestE
         ..Settings::default()
     };
     let filter = rules::moving_average_filter(&asset.closes, FILTER_WINDOW);
+    let average = metrics::moving_average_series(&asset.closes, FILTER_WINDOW);
 
     // (rule, targets, settings)
     let runs: [(Rule, &Targets, Settings); 4] = [
@@ -131,7 +140,51 @@ pub fn compare_rules(asset: &LabAsset) -> Result<Option<AssetResults>, BacktestE
         dates: asset.dates[start..].to_vec(),
         rules: results,
         spikes: asset.spikes.clone(),
+        closes: asset.closes[start..].to_vec(),
+        average: average[start..].to_vec(),
+        switches: positions::switches(&asset.dates[start..], &filter[start..]),
     }))
+}
+
+/// One sentence describing where the filter stands at the last close. It
+/// describes a mechanical rule; it is not advice.
+pub fn describe_position(asset: &AssetResults) -> Option<String> {
+    let last = asset.dates.len().checked_sub(1)?;
+    let as_of = format_date(asset.dates[last]);
+    let rule = Rule::Filter.label();
+    let distance = match (asset.closes.get(last), asset.average.get(last)) {
+        (Some(close), Some(Some(average))) => {
+            let d = close / average - 1.0;
+            format!(
+                " The close is {} {} its {FILTER_WINDOW}-session average.",
+                format_percent(d.abs(), 1),
+                if d >= 0.0 { "above" } else { "below" }
+            )
+        }
+        _ => String::new(),
+    };
+
+    let state = match asset.switches.last() {
+        // Decided at this very close: carried out at the next one.
+        Some(switch) if switch.index == last => format!(
+            "the {rule} decided to {} the market, to be carried out at the next close.",
+            match switch.change {
+                positions::Change::Entered => "enter",
+                positions::Change::Left => "leave",
+            }
+        ),
+        Some(switch) => format!(
+            "the {rule} is {} the market (it {} on {}).",
+            if switch.weight > 0.0 { "in" } else { "out of" },
+            match switch.change {
+                positions::Change::Entered => "entered",
+                positions::Change::Left => "left",
+            },
+            format_date(switch.date)
+        ),
+        None => format!("the {rule} has stayed out of the market for the whole period."),
+    };
+    Some(format!("As of the close of {as_of}, {state}{distance}"))
 }
 
 /// Terminal table: one block of rows per asset.
@@ -251,8 +304,55 @@ mod tests {
         assert_eq!(by_name(Rule::Cash).max_drawdown, 0.0);
         assert!(by_name(Rule::BuyAndHold).exposure > 0.99);
 
+        // The switches come from the same window and match the filter's trades.
+        assert!(!results.switches.is_empty());
+        assert_eq!(results.closes.len(), results.dates.len());
+        let sentence = describe_position(&results).unwrap();
+        assert!(sentence.starts_with("As of the close of"));
+        assert_eq!(crate::summary::find_forbidden(&sentence), None);
+
         let table = results_table(&[results]);
         assert!(table.contains("Always invested") && table.contains("SMP"));
+    }
+
+    #[test]
+    fn position_sentences() {
+        let start = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
+        let dates: Vec<NaiveDate> = (0..3).map(|i| start + chrono::Days::new(i)).collect();
+        let switch = |index, change, weight| positions::Switch {
+            index,
+            date: dates[index],
+            change,
+            weight,
+        };
+        let mut asset = AssetResults {
+            id: String::from("x"),
+            name: String::from("X"),
+            ticker: String::from("X"),
+            from: dates[0],
+            dates: dates.clone(),
+            rules: Vec::new(),
+            spikes: Vec::new(),
+            closes: vec![100.0, 104.0, 105.0],
+            average: vec![Some(100.0), Some(100.0), Some(100.0)],
+            switches: vec![switch(0, positions::Change::Entered, 1.0)],
+        };
+        assert_eq!(
+            describe_position(&asset).unwrap(),
+            "As of the close of Jan 3, 2026, the 200-day filter is in the market (it entered on Jan 1, 2026). The close is 5.0% above its 200-session average."
+        );
+        asset.switches.push(switch(2, positions::Change::Left, 0.0));
+        assert!(
+            describe_position(&asset)
+                .unwrap()
+                .contains("decided to leave the market, to be carried out at the next close")
+        );
+        asset.switches.clear();
+        assert!(
+            describe_position(&asset)
+                .unwrap()
+                .contains("has stayed out of the market")
+        );
     }
 
     #[test]

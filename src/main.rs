@@ -286,6 +286,12 @@ fn run_lab(config: &Config, data_dir: &Path) -> anyhow::Result<()> {
     }
     println!();
     print!("{}", lab::results_table(&results));
+    println!("\nWhere the 200-day filter stands (a description of the rule, not advice):\n");
+    for result in &results {
+        if let Some(sentence) = lab::describe_position(result) {
+            println!("  {}: {sentence}", result.name);
+        }
+    }
     Ok(())
 }
 

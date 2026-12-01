@@ -217,11 +217,42 @@ pub struct Line<'a> {
     pub class: &'static str,
 }
 
+/// Shape of a chart marker. The shape, not only the color, tells them apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkerShape {
+    /// ▲ drawn below the point (e.g. a rule entering the market).
+    Up,
+    /// ▼ drawn above the point (e.g. a rule leaving the market).
+    Down,
+}
+
+/// A point to highlight on a line chart, with a tooltip.
+pub struct Marker {
+    /// Position in the chart's dates.
+    pub index: usize,
+    pub value: f64,
+    pub shape: MarkerShape,
+    /// Shown as a tooltip (and read by screen readers).
+    pub label: String,
+}
+
 /// Line chart of one or more series over the same dates.
 pub fn line_chart(
     id: &str,
     dates: &[NaiveDate],
     lines: &[Line],
+    title: &str,
+    description: &str,
+) -> String {
+    line_chart_with_markers(id, dates, lines, &[], title, description)
+}
+
+/// Line chart with markers (triangles) on top of the lines.
+pub fn line_chart_with_markers(
+    id: &str,
+    dates: &[NaiveDate],
+    lines: &[Line],
+    markers: &[Marker],
     title: &str,
     description: &str,
 ) -> String {
@@ -257,8 +288,54 @@ pub fn line_chart(
     for line in lines {
         polylines(&mut out, &frame, line.values, line.class);
     }
+    for marker in markers {
+        draw_marker(&mut out, &frame, marker);
+    }
     out.push_str("</svg>");
     out
+}
+
+/// A small triangle next to a point: ▲ below it or ▼ above it, so it never
+/// hides the line.
+fn draw_marker(out: &mut String, frame: &Frame, marker: &Marker) {
+    const HALF: f64 = 5.0;
+    const HEIGHT: f64 = 9.0;
+    const GAP: f64 = 3.0;
+    let x = frame.x(marker.index);
+    let y = frame.y(marker.value);
+    let (class, path) = match marker.shape {
+        MarkerShape::Up => {
+            let tip = y + GAP;
+            (
+                "marker-up",
+                format!(
+                    "M{x:.1} {tip:.1}L{:.1} {:.1}L{:.1} {:.1}Z",
+                    x - HALF,
+                    tip + HEIGHT,
+                    x + HALF,
+                    tip + HEIGHT
+                ),
+            )
+        }
+        MarkerShape::Down => {
+            let tip = y - GAP;
+            (
+                "marker-down",
+                format!(
+                    "M{x:.1} {tip:.1}L{:.1} {:.1}L{:.1} {:.1}Z",
+                    x - HALF,
+                    tip - HEIGHT,
+                    x + HALF,
+                    tip - HEIGHT
+                ),
+            )
+        }
+    };
+    let _ = write!(
+        out,
+        r#"<path class="{class}" d="{path}"><title>{}</title></path>"#,
+        escape_xml(&marker.label)
+    );
 }
 
 /// Tick values for a logarithmic axis between `low` and `high` (both > 0):
@@ -640,6 +717,38 @@ mod tests {
             .collect();
         assert!(((ys[0] + ys[2]) / 2.0 - ys[1]).abs() < 0.11);
         assert!(log_line_chart("g", &d, &[], "t", "d").is_empty());
+    }
+
+    #[test]
+    fn markers_are_triangles_with_tooltips() {
+        let d = dates(3);
+        let values = [Some(1.0), Some(2.0), Some(3.0)];
+        let markers = [
+            Marker {
+                index: 0,
+                value: 1.0,
+                shape: MarkerShape::Up,
+                label: "In <here>".to_string(),
+            },
+            Marker {
+                index: 2,
+                value: 3.0,
+                shape: MarkerShape::Down,
+                label: "Out".to_string(),
+            },
+        ];
+        let lines = [Line {
+            values: &values,
+            class: "line-a",
+        }];
+        let svg = line_chart_with_markers("m", &d, &lines, &markers, "t", "d");
+        assert!(svg.contains(r#"<path class="marker-up""#));
+        assert!(svg.contains(r#"<path class="marker-down""#));
+        assert!(svg.contains("<title>In &lt;here&gt;</title>"));
+        // Without markers it is the plain line chart.
+        assert_eq!(line_chart("m", &d, &lines, "t", "d"), {
+            line_chart_with_markers("m", &d, &lines, &[], "t", "d")
+        });
     }
 
     #[test]
