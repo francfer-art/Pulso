@@ -261,6 +261,116 @@ pub fn line_chart(
     out
 }
 
+/// Tick values for a logarithmic axis between `low` and `high` (both > 0):
+/// 1, 2, 5, 10, 20, 50... inside the range, or only the powers of ten when
+/// that would be too many. Falls back to evenly spaced ticks for a narrow
+/// range with fewer than two of them.
+fn log_ticks(low: f64, high: f64) -> Vec<f64> {
+    if !(low > 0.0 && high > low && high.is_finite()) {
+        return Vec::new();
+    }
+    let candidates = |mantissas: &[f64]| -> Vec<f64> {
+        let first = low.log10().floor() as i32;
+        let last = high.log10().ceil() as i32;
+        (first..=last)
+            .flat_map(|k| mantissas.iter().map(move |m| m * 10f64.powi(k)))
+            .filter(|&v| v >= low && v <= high)
+            .collect()
+    };
+    let ticks = candidates(&[1.0, 2.0, 5.0]);
+    if ticks.len() > 6 {
+        return candidates(&[1.0]);
+    }
+    if ticks.len() < 3 {
+        // A short range (e.g. 0.75 to 3): add intermediate steps.
+        let finer = candidates(&[1.0, 1.5, 2.0, 3.0, 5.0, 7.0]);
+        if finer.len() >= 2 {
+            return finer;
+        }
+    }
+    if ticks.len() < 2 {
+        // `nice_ticks` covers the whole range, so its ends may fall outside.
+        return nice_ticks(low, high, 4)
+            .into_iter()
+            .filter(|&v| v >= low && v <= high)
+            .collect();
+    }
+    ticks
+}
+
+/// Line chart on a logarithmic scale: equal vertical distances are equal
+/// percentage changes, so doubling from 1 to 2 looks the same as doubling
+/// from 10 to 20. Used for growth over decades. Values must be positive;
+/// others are left out of the line.
+pub fn log_line_chart(
+    id: &str,
+    dates: &[NaiveDate],
+    lines: &[Line],
+    title: &str,
+    description: &str,
+) -> String {
+    // The chart works in log10 space: y = log10(value).
+    let logged: Vec<Vec<Option<f64>>> = lines
+        .iter()
+        .map(|line| {
+            line.values
+                .iter()
+                .map(|v| v.filter(|x| *x > 0.0 && x.is_finite()).map(f64::log10))
+                .collect()
+        })
+        .collect();
+    let (min, max) = logged
+        .iter()
+        .flatten()
+        .flatten()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &v| {
+            (lo.min(v), hi.max(v))
+        });
+    if !min.is_finite() {
+        return String::new();
+    }
+    let pad = ((max - min) * 0.05).max(0.01);
+    let frame = Frame {
+        count: dates.len(),
+        min: min - pad,
+        max: max + pad,
+    };
+    let ticks: Vec<f64> = log_ticks(10f64.powf(frame.min), 10f64.powf(frame.max))
+        .into_iter()
+        .map(f64::log10)
+        .collect();
+
+    let mut out = String::new();
+    open_svg(&mut out, id, WIDTH, HEIGHT, title, description);
+    axes(&mut out, &frame, dates, &ticks, |log_value| {
+        let value = 10f64.powf(log_value);
+        // 0.5, 1.2, 10, 1,000: decimals only where the tick needs them.
+        let rounded = (value * 100.0).round() / 100.0;
+        if rounded.fract() == 0.0 {
+            format_number(rounded, 0)
+        } else {
+            let text = format_number(rounded, 2);
+            text.trim_end_matches('0').to_string()
+        }
+    });
+    for (line, values) in lines.iter().zip(&logged) {
+        polylines(&mut out, &frame, values, line.class);
+    }
+    out.push_str("</svg>");
+    out
+}
+
+/// Indices that thin a series of `n` points down to at most `max_points`,
+/// evenly spaced, always keeping the first and the last.
+pub fn sample_indices(n: usize, max_points: usize) -> Vec<usize> {
+    if n <= max_points || max_points < 2 {
+        return (0..n).collect();
+    }
+    (0..max_points)
+        .map(|k| k * (n - 1) / (max_points - 1))
+        .collect()
+}
+
 /// Area chart of values at or below zero (a drawdown), filled from 0 down.
 pub fn area_chart(
     id: &str,
@@ -489,6 +599,55 @@ pub fn regime_gauge(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn log_ticks_by_range() {
+        assert_eq!(log_ticks(0.8, 60.0), [1.0, 2.0, 5.0, 10.0, 20.0, 50.0]);
+        // Too many 1-2-5 ticks: only powers of ten.
+        assert_eq!(log_ticks(0.9, 3000.0), [1.0, 10.0, 100.0, 1000.0]);
+        // A narrow range falls back to evenly spaced ticks.
+        let narrow = log_ticks(1.02, 1.38);
+        assert!(narrow.len() >= 2 && narrow.iter().all(|&t| (1.02..=1.38).contains(&t)));
+        // A short range gets intermediate steps.
+        assert_eq!(log_ticks(0.75, 3.2), [1.0, 1.5, 2.0, 3.0]);
+        assert!(log_ticks(0.0, 2.0).is_empty());
+    }
+
+    #[test]
+    fn log_line_chart_draws_positive_values() {
+        let d = dates(3);
+        let values = [Some(1.0), Some(10.0), Some(100.0)];
+        let svg = log_line_chart(
+            "g",
+            &d,
+            &[Line {
+                values: &values,
+                class: "line-a",
+            }],
+            "Growth",
+            "Desc",
+        );
+        assert!(svg.contains(r#"<polyline class="line-a""#));
+        assert!(svg.contains(">10<") && svg.contains(">100<"));
+        // Equal ratios are equal distances: the middle point is halfway up.
+        let points = svg.split("points=\"").nth(1).unwrap();
+        let ys: Vec<f64> = points
+            .split('"')
+            .next()
+            .unwrap()
+            .split_whitespace()
+            .map(|p| p.split(',').nth(1).unwrap().parse().unwrap())
+            .collect();
+        assert!(((ys[0] + ys[2]) / 2.0 - ys[1]).abs() < 0.11);
+        assert!(log_line_chart("g", &d, &[], "t", "d").is_empty());
+    }
+
+    #[test]
+    fn sample_indices_keep_ends() {
+        assert_eq!(sample_indices(5, 10), [0, 1, 2, 3, 4]);
+        let idx = sample_indices(1000, 4);
+        assert_eq!(idx, [0, 333, 666, 999]);
+    }
 
     fn dates(n: usize) -> Vec<NaiveDate> {
         let start = NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();

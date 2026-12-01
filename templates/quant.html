@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+    <p class="breadcrumb"><a href="../index.html">Overview</a> / Quant analysis</p>
+    <section class="intro prose">
+      <h1>Quant analysis <span class="soon-tag">Preview</span></h1>
+      <p class="lead">How simple, well-known rules would have behaved in the past, measured with an honest backtest: trading costs included, no hindsight, dividends and interest counted.</p>
+      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> Early preview: one rule, one parameter and no overfitting tests yet, so a rule that looks better here may simply have been lucky. Statistical tests, more rules and Monte Carlo simulations are on the way.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="rules-title">
+      <h2 id="rules-title">The rules of the game</h2>
+      <ul>
+        <li><strong>Always invested</strong>: in the market from the first day to the last. The benchmark.</li>
+        <li><strong>{{ filter_window }}-day filter</strong>: in the market while the close is above its {{ filter_window }}-session average, in cash otherwise. One of the oldest trend-following rules.</li>
+        <li><strong>Cash (T-bills)</strong>: never in the market; earns the 13-week US Treasury bill rate.</li>
+      </ul>
+      <p>How they are tested:</p>
+      <ul>
+        <li><strong>No hindsight.</strong> A decision only uses closes up to the day it is taken, and is carried out at the next close.</li>
+        <li><strong>Costs.</strong> Every trade costs {{ cost_bps }} basis points ({{ cost_percent }}) of the amount traded. The "no costs" row shows how much they took.</li>
+        <li><strong>Total return.</strong> Prices include dividends (a total-return index or an ETF that tracks the market). Money out of the market earns the T-bill rate.</li>
+        <li><strong>Broad markets only.</strong> Single stocks are left out: they were picked today, knowing how they did, which would flatter any backtest (survivorship bias).</li>
+        <li><strong>Same days for every rule</strong>, from the first close with a {{ filter_window }}-session average.</li>
+      </ul>
+    </section>
+
+{% if assets.is_empty() %}    <p class="alert">The lab's data is not available yet.</p>
+{% endif %}{% for asset in assets %}
+    <section aria-labelledby="lab-{{ asset.id }}">
+      <h2 id="lab-{{ asset.id }}">{{ asset.name }}</h2>
+      <p class="note">{{ asset.ticker }} · {{ asset.since }} to {{ asset.until }} ({{ asset.years }} years)</p>
+{% if !asset.chart.is_empty() %}      <figure class="chart">
+        {{ asset.chart|safe }}
+        <figcaption class="legend"><span><i class="l-hold"></i>Always invested</span><span><i class="l-rule"></i>{{ filter_window }}-day filter</span><span><i class="l-cash"></i>Cash</span><span>Growth of 1, logarithmic scale</span></figcaption>
+      </figure>
+{% endif %}      <div class="table-scroll" role="region" aria-label="{{ asset.name }}: results by rule" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Rule</th>
+              <th scope="col" class="num"><abbr title="Compound annual growth rate">CAGR</abbr></th>
+              <th scope="col" class="num">Volatility</th>
+              <th scope="col" class="num">Max drawdown</th>
+              <th scope="col" class="num">In market</th>
+              <th scope="col" class="num">Trades</th>
+              <th scope="col" class="num">Growth of 1</th>
+            </tr>
+          </thead>
+          <tbody>
+{% for row in asset.rows %}            <tr>
+              <th scope="row">{{ row.rule }}</th>
+              <td class="num {{ row.cagr.class }}">{{ row.cagr.text }}</td>
+              <td class="num">{{ row.volatility }}</td>
+              <td class="num {{ row.max_drawdown.class }}">{{ row.max_drawdown.text }}</td>
+              <td class="num">{{ row.exposure }}</td>
+              <td class="num">{{ row.trades }}</td>
+              <td class="num">{{ row.growth }}</td>
+            </tr>
+{% endfor %}          </tbody>
+        </table>
+      </div>
+{% for note in asset.notes %}      <p class="note">{{ note }}</p>
+{% endfor %}    </section>
+{% endfor %}
+    <section class="prose" aria-labelledby="measures-title">
+      <h2 id="measures-title">What the columns mean</h2>
+      <ul>
+        <li><strong>CAGR</strong>: the constant yearly growth that would turn the starting amount into the final one, <code>(E<sub>end</sub> / E<sub>start</sub>)<sup>1/years</sup> − 1</code>.</li>
+        <li><strong>Volatility</strong>: annualized standard deviation of daily returns. How bumpy the ride was.</li>
+        <li><strong>Max drawdown</strong>: the worst fall from a previous high. The pain an investor would have had to sit through.</li>
+        <li><strong>In market</strong>: share of the time invested.</li>
+        <li><strong>Trades</strong>: days on which the rule changed its position.</li>
+        <li><strong>Growth of 1</strong>: what 1 unit became by the end, before taxes.</li>
+      </ul>
+    </section>
+{% endblock %}

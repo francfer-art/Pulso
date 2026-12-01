@@ -194,6 +194,12 @@ fn run_build(config: &Config, cli: &Cli) -> anyhow::Result<()> {
         println!("Wrote {}", path.display());
     }
 
+    // The strategy lab is optional: without its data the page says so.
+    let lab = lab_results(config, &cli.data).unwrap_or_else(|err| {
+        eprintln!("warning: strategy lab skipped: {err:#}");
+        Vec::new()
+    });
+
     let build = build_id();
     // `build` never touches the network: the provider name comes from the last update.
     let source = if status.source.is_empty() {
@@ -210,6 +216,7 @@ fn run_build(config: &Config, cli: &Cli) -> anyhow::Result<()> {
         updated_at: status.updated_at.unwrap_or_else(Utc::now),
         build_id: &build,
         base_url: &cli.base_url,
+        lab: &lab,
     };
     site::build_site(&cli.out, &input)?;
     println!(
@@ -219,19 +226,12 @@ fn run_build(config: &Config, cli: &Cli) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `pulso lab`
-fn run_lab(config: &Config, data_dir: &Path) -> anyhow::Result<()> {
+/// Loads the strategy lab's data and runs its rules on every lab asset.
+/// Only reads files: no network.
+fn lab_results(config: &Config, data_dir: &Path) -> anyhow::Result<Vec<lab::AssetResults>> {
     let yield_path = update::cash_yield_path(data_dir);
     let yields = data::read_csv(&yield_path)
         .with_context(|| format!("{}: run `pulso update` first", yield_path.display()))?;
-
-    println!(
-        "\nHypothetical backtests on total-return data. Signals at the close, executed at the next close;"
-    );
-    println!(
-        "costs of {} bps per unit traded; cash earns the 13-week T-bill rate. Past results do not predict future results.\n",
-        lab::engine::DEFAULT_COST_BPS
-    );
 
     let mut results = Vec::new();
     for asset in &config.assets {
@@ -242,28 +242,46 @@ fn run_lab(config: &Config, data_dir: &Path) -> anyhow::Result<()> {
         let series = match data::read_csv(&path) {
             Ok(series) => series,
             Err(err) => {
-                eprintln!("warning: {}: {err}", asset.id);
+                eprintln!("warning: lab: {}: {err}", asset.id);
                 continue;
             }
         };
         let (closes, spikes) = lab::clean::remove_spikes(series.dates(), series.closes());
-        for spike in &spikes {
-            println!(
-                "note: {ticker}: the close of {} ({} in one day, undone the next) looks like a bad print; replaced by the previous close",
-                spike.date,
-                format::format_signed_percent(spike.change, 1)
-            );
-        }
         let input = lab::LabAsset {
+            id: asset.id.clone(),
             name: asset.name.clone(),
             ticker: ticker.clone(),
             cash: lab::cash::cash_returns(series.dates(), yields.dates(), yields.closes()),
             dates: series.dates().to_vec(),
             closes,
             days_per_year: asset.days_per_year(),
+            spikes,
         };
         if let Some(result) = lab::compare_rules(&input)? {
             results.push(result);
+        }
+    }
+    Ok(results)
+}
+
+/// `pulso lab`
+fn run_lab(config: &Config, data_dir: &Path) -> anyhow::Result<()> {
+    let results = lab_results(config, data_dir)?;
+    println!(
+        "\nHypothetical backtests on total-return data. Signals at the close, executed at the next close;"
+    );
+    println!(
+        "costs of {} bps per unit traded; cash earns the 13-week T-bill rate. Past results do not predict future results.\n",
+        lab::engine::DEFAULT_COST_BPS
+    );
+    for result in &results {
+        for spike in &result.spikes {
+            println!(
+                "note: {}: the close of {} ({} in one day, undone the next) looks like a bad print; replaced by the previous close",
+                result.ticker,
+                spike.date,
+                format::format_signed_percent(spike.change, 1)
+            );
         }
     }
     println!();

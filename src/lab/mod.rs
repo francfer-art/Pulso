@@ -23,6 +23,7 @@ pub const FILTER_WINDOW: usize = 200;
 /// One asset, ready for the lab: dividend-adjusted closes (already cleaned)
 /// and the cash return of each of its days.
 pub struct LabAsset {
+    pub id: String,
     pub name: String,
     pub ticker: String,
     pub dates: Vec<NaiveDate>,
@@ -30,21 +31,50 @@ pub struct LabAsset {
     /// Cash return of each day, aligned with `dates`.
     pub cash: Vec<f64>,
     pub days_per_year: u32,
+    /// Bad prints removed from the closes (see [`clean`]).
+    pub spikes: Vec<clean::Spike>,
+}
+
+/// The rules of phase L1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rule {
+    BuyAndHold,
+    Filter,
+    FilterNoCosts,
+    Cash,
+}
+
+impl Rule {
+    pub fn label(self) -> &'static str {
+        match self {
+            Rule::BuyAndHold => "Always invested",
+            Rule::Filter => "200-day filter",
+            Rule::FilterNoCosts => "200-day filter, no costs",
+            Rule::Cash => "Cash (T-bills)",
+        }
+    }
 }
 
 /// The result of one rule on one asset.
 pub struct RuleResult {
-    pub rule: &'static str,
+    pub rule: Rule,
     pub summary: Summary,
+    /// Growth of 1 invested at the starting close, one value per day of
+    /// [`AssetResults::dates`].
+    pub equity: Vec<f64>,
 }
 
 /// Every rule's result on one asset, over the same window.
 pub struct AssetResults {
+    pub id: String,
     pub name: String,
     pub ticker: String,
     /// The close where the evaluation starts: the first day every rule can decide.
     pub from: NaiveDate,
+    /// The days of the evaluation window, from `from` to the last close.
+    pub dates: Vec<NaiveDate>,
     pub rules: Vec<RuleResult>,
+    pub spikes: Vec<clean::Spike>,
 }
 
 /// Runs the L1 rules on one asset. All of them are evaluated from the same
@@ -66,20 +96,16 @@ pub fn compare_rules(asset: &LabAsset) -> Result<Option<AssetResults>, BacktestE
     };
     let filter = rules::moving_average_filter(&asset.closes, FILTER_WINDOW);
 
-    // (label, targets, settings)
-    let runs: [(&'static str, &Targets, Settings); 4] = [
+    // (rule, targets, settings)
+    let runs: [(Rule, &Targets, Settings); 4] = [
         (
-            "Buy & hold",
+            Rule::BuyAndHold,
             &rules::buy_and_hold(days, start),
             Settings::default(),
         ),
-        ("200-day filter", &filter, Settings::default()),
-        ("200-day filter, no costs", &filter, free),
-        (
-            "Cash (T-bills)",
-            &rules::all_cash(days),
-            Settings::default(),
-        ),
+        (Rule::Filter, &filter, Settings::default()),
+        (Rule::FilterNoCosts, &filter, free),
+        (Rule::Cash, &rules::all_cash(days), Settings::default()),
     ];
 
     let mut results = Vec::new();
@@ -87,14 +113,24 @@ pub fn compare_rules(asset: &LabAsset) -> Result<Option<AssetResults>, BacktestE
         let backtest = engine::run(&returns, &asset.cash, targets, settings)?;
         if let Some(summary) = stats::summarize(&asset.dates, &backtest, start, asset.days_per_year)
         {
-            results.push(RuleResult { rule, summary });
+            // Growth of 1 from the starting close: returns after day `start`.
+            let mut equity = vec![1.0];
+            equity.extend(engine::equity_curve(&backtest.returns[start + 1..]));
+            results.push(RuleResult {
+                rule,
+                summary,
+                equity,
+            });
         }
     }
     Ok(Some(AssetResults {
+        id: asset.id.clone(),
         name: asset.name.clone(),
         ticker: asset.ticker.clone(),
         from: asset.dates[start],
+        dates: asset.dates[start..].to_vec(),
         rules: results,
+        spikes: asset.spikes.clone(),
     }))
 }
 
@@ -138,7 +174,7 @@ pub fn results_table(assets: &[AssetResults]) -> String {
                 } else {
                     String::new()
                 },
-                result.rule.to_string(),
+                result.rule.label().to_string(),
                 s.cagr.map_or_else(na, |c| format_signed_percent(c, 1)),
                 s.volatility.map_or_else(na, |v| format_percent(v, 1)),
                 format_signed_percent(s.max_drawdown, 1),
@@ -172,12 +208,14 @@ mod tests {
             })
             .collect();
         LabAsset {
+            id: String::from("sample"),
             name: String::from("Sample"),
             ticker: String::from("SMP"),
             cash: vec![0.0001; days],
             dates,
             closes,
             days_per_year: 252,
+            spikes: Vec::new(),
         }
     }
 
@@ -187,26 +225,34 @@ mod tests {
         let results = compare_rules(&asset).unwrap().unwrap();
         assert_eq!(results.from, asset.dates[FILTER_WINDOW - 1]);
         assert_eq!(results.rules.len(), 4);
-        let years: Vec<f64> = results.rules.iter().map(|r| r.summary.years).collect();
-        assert!(years.windows(2).all(|w| w[0] == w[1]));
-
-        let by_name = |name: &str| {
+        // One equity value per day of the window, starting at 1.
+        assert!(
             results
                 .rules
                 .iter()
-                .find(|r| r.rule == name)
+                .all(|r| r.equity.len() == results.dates.len())
+        );
+        assert!(results.rules.iter().all(|r| r.equity[0] == 1.0));
+        let years: Vec<f64> = results.rules.iter().map(|r| r.summary.years).collect();
+        assert!(years.windows(2).all(|w| w[0] == w[1]));
+
+        let by_name = |rule: Rule| {
+            results
+                .rules
+                .iter()
+                .find(|r| r.rule == rule)
                 .unwrap()
                 .summary
         };
         // Costs never help; cash never falls; buy & hold is always invested.
-        let filter = by_name("200-day filter");
-        let free = by_name("200-day filter, no costs");
+        let filter = by_name(Rule::Filter);
+        let free = by_name(Rule::FilterNoCosts);
         assert!(filter.cagr.unwrap() < free.cagr.unwrap());
-        assert_eq!(by_name("Cash (T-bills)").max_drawdown, 0.0);
-        assert!(by_name("Buy & hold").exposure > 0.99);
+        assert_eq!(by_name(Rule::Cash).max_drawdown, 0.0);
+        assert!(by_name(Rule::BuyAndHold).exposure > 0.99);
 
         let table = results_table(&[results]);
-        assert!(table.contains("Buy & hold") && table.contains("SMP"));
+        assert!(table.contains("Always invested") && table.contains("SMP"));
     }
 
     #[test]

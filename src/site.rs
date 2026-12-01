@@ -23,6 +23,7 @@ use crate::format::{
     NOT_AVAILABLE, format_date, format_datetime, format_number, format_percent, format_price,
     format_signed_percent,
 };
+use crate::lab::{self, AssetResults, Rule};
 use crate::metrics::{self, UNUSUAL_SIGMAS};
 use crate::regime::{
     BREADTH_THRESHOLDS, MIN_SIGNALS, PERCENTILE_THRESHOLDS, REGIME_THRESHOLDS, Regime,
@@ -52,6 +53,8 @@ pub struct SiteInput<'a> {
     pub build_id: &'a str,
     /// Absolute URL of the site root, ending in `/`.
     pub base_url: &'a str,
+    /// Strategy lab results, one entry per lab asset (may be empty).
+    pub lab: &'a [AssetResults],
 }
 
 /// Everything that can go wrong while writing the site.
@@ -230,6 +233,40 @@ struct AssetPage {
     drawdown_chart: String,
 }
 
+/// One rule's row in a lab results table.
+struct QuantRow {
+    rule: String,
+    cagr: Cell,
+    volatility: String,
+    max_drawdown: Cell,
+    exposure: String,
+    trades: String,
+    growth: String,
+}
+
+/// One market on the quant analysis page.
+struct QuantAsset {
+    id: String,
+    name: String,
+    ticker: String,
+    since: String,
+    until: String,
+    years: String,
+    chart: String,
+    rows: Vec<QuantRow>,
+    notes: Vec<String>,
+}
+
+#[derive(Template)]
+#[template(path = "quant.html")]
+struct QuantPage {
+    common: Common,
+    assets: Vec<QuantAsset>,
+    filter_window: usize,
+    cost_bps: String,
+    cost_percent: String,
+}
+
 #[derive(Template)]
 #[template(path = "404.html")]
 struct NotFoundPage {
@@ -365,6 +402,22 @@ pub fn build_site(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError> {
     };
     write(&out_dir.join("methodology.html"), &methodology.render()?)?;
 
+    let cost = lab::engine::DEFAULT_COST_BPS;
+    let quant = QuantPage {
+        common: common(
+            input,
+            "Quant analysis · Pulso",
+            "Hypothetical backtests of simple, well-known rules on broad markets, with trading costs, dividends and no hindsight.",
+            "quant/index.html",
+            "../",
+        ),
+        assets: input.lab.iter().map(quant_asset).collect(),
+        filter_window: lab::FILTER_WINDOW,
+        cost_bps: format_number(cost, 0),
+        cost_percent: format_percent(cost / 10_000.0, 2),
+    };
+    write(&out_dir.join("quant").join("index.html"), &quant.render()?)?;
+
     let not_found = NotFoundPage {
         common: common(
             input,
@@ -390,7 +443,11 @@ fn robots_txt(base_url: &str) -> String {
 
 /// Lists every page so search engines can find them.
 fn sitemap_xml(input: &SiteInput) -> String {
-    let mut paths = vec!["index.html".to_string(), "methodology.html".to_string()];
+    let mut paths = vec![
+        "index.html".to_string(),
+        "methodology.html".to_string(),
+        "quant/index.html".to_string(),
+    ];
     paths.extend(
         input
             .assets
@@ -753,6 +810,107 @@ fn asset_page(input: &SiteInput, item: &AnalyzedAsset) -> AssetPage {
     }
 }
 
+// --- Quant analysis page ---------------------------------------------------------
+
+fn quant_asset(asset: &AssetResults) -> QuantAsset {
+    let rows = asset
+        .rules
+        .iter()
+        .map(|result| {
+            let s = &result.summary;
+            QuantRow {
+                rule: result.rule.label().to_string(),
+                cagr: Cell::signed(s.cagr),
+                volatility: or_na(s.volatility.map(|v| format_percent(v, 1))),
+                max_drawdown: Cell::signed(Some(s.max_drawdown)),
+                exposure: format_percent(s.exposure, 0),
+                trades: format_number(s.trades as f64, 0),
+                growth: or_na(
+                    result
+                        .equity
+                        .last()
+                        .map(|e| format!("{}×", format_number(*e, 2))),
+                ),
+            }
+        })
+        .collect();
+    let notes = asset
+        .spikes
+        .iter()
+        .map(|spike| {
+            format!(
+                "The close of {} ({} in one day, undone the next session) looks like a data error and was replaced by the previous close.",
+                format_date(spike.date),
+                format_signed_percent(spike.change, 1)
+            )
+        })
+        .collect();
+    let years = asset
+        .rules
+        .first()
+        .map(|r| format_number(r.summary.years, 1))
+        .unwrap_or_else(|| NOT_AVAILABLE.to_string());
+
+    QuantAsset {
+        id: asset.id.clone(),
+        name: asset.name.clone(),
+        ticker: asset.ticker.clone(),
+        since: format_date(asset.from),
+        until: or_na(asset.dates.last().map(|d| format_date(*d))),
+        years,
+        chart: growth_chart(asset),
+        rows,
+        notes,
+    }
+}
+
+/// Growth of 1 for the rules drawn on the chart, on a logarithmic scale.
+fn growth_chart(asset: &AssetResults) -> String {
+    // The "no costs" variant is left out: it would sit right on top of the filter.
+    let drawn = [
+        (Rule::BuyAndHold, "line-hold"),
+        (Rule::Filter, "line-rule"),
+        (Rule::Cash, "line-cash"),
+    ];
+    let keep = charts::sample_indices(asset.dates.len(), MAX_CHART_POINTS);
+    let dates: Vec<_> = keep.iter().map(|&i| asset.dates[i]).collect();
+
+    let mut series: Vec<(Vec<Option<f64>>, &'static str)> = Vec::new();
+    let mut endings = Vec::new();
+    for (rule, class) in drawn {
+        let Some(result) = asset.rules.iter().find(|r| r.rule == rule) else {
+            continue;
+        };
+        let values = keep
+            .iter()
+            .map(|&i| result.equity.get(i).copied())
+            .collect();
+        series.push((values, class));
+        if let Some(last) = result.equity.last() {
+            endings.push(format!(
+                "{} {}×",
+                result.rule.label(),
+                format_number(*last, 2)
+            ));
+        }
+    }
+    let lines: Vec<Line> = series
+        .iter()
+        .map(|(values, class)| Line { values, class })
+        .collect();
+    charts::log_line_chart(
+        &format!("growth-{}", asset.id),
+        &dates,
+        &lines,
+        &format!(
+            "{}: growth of 1 since {}, logarithmic scale",
+            asset.name,
+            format_date(asset.from)
+        ),
+        &format!("Growth of 1 by the end: {}.", endings.join(", ")),
+    )
+}
+
 // --- Charts --------------------------------------------------------------------
 
 /// Sessions in the home-page sparkline: about 3 months.
@@ -942,6 +1100,30 @@ mod tests {
         assert!(!sections[0].rows[1].date.contains('·'));
     }
 
+    /// Lab results for a synthetic market with one bad print.
+    fn sample_lab() -> Vec<AssetResults> {
+        let start = NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
+        let days = 400;
+        let dates: Vec<NaiveDate> = (0..days).map(|i| start + chrono::Days::new(i)).collect();
+        let closes: Vec<f64> = (0..days)
+            .map(|i| 100.0 * (1.0 + 0.3 * (i as f64 / 40.0).sin()) + i as f64 * 0.2)
+            .collect();
+        let asset = lab::LabAsset {
+            id: String::from("mkt"),
+            name: String::from("Market <TR>"),
+            ticker: String::from("MKT"),
+            cash: vec![0.0001; days as usize],
+            closes,
+            dates: dates.clone(),
+            days_per_year: 252,
+            spikes: vec![lab::clean::Spike {
+                date: dates[10],
+                change: -0.4,
+            }],
+        };
+        vec![lab::compare_rules(&asset).unwrap().unwrap()]
+    }
+
     fn build(dir_name: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("pulso-site-{dir_name}-{}", std::process::id()));
@@ -961,6 +1143,7 @@ mod tests {
             updated_at: "2026-11-27T22:31:00Z".parse().unwrap(),
             build_id: "abc1234",
             base_url: DEFAULT_BASE_URL,
+            lab: &sample_lab(),
         };
         build_site(&dir, &input).unwrap();
         dir
@@ -970,11 +1153,12 @@ mod tests {
         fs::read_to_string(dir.join(page)).unwrap()
     }
 
-    const PAGES: [&str; 4] = [
+    const PAGES: [&str; 5] = [
         "index.html",
         "methodology.html",
         "assets/up.html",
         "assets/vix.html",
+        "quant/index.html",
     ];
 
     #[test]
@@ -991,12 +1175,33 @@ mod tests {
                 html.contains("Last updated Nov 27, 2026, 22:31 UTC"),
                 "{page}"
             );
-            // The quant analysis entry is visible but disabled: not a link.
+            // The quant analysis entry links to the preview, relative to each page.
+            let root = if page.contains('/') { "../" } else { "" };
             assert!(
-                html.contains(r#"class="nav-soon" role="link" aria-disabled="true""#),
+                html.contains(&format!(r#"href="{root}quant/index.html""#)),
                 "{page}"
             );
         }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn quant_page_shows_results_charts_and_notices() {
+        let dir = build("quant");
+        let html = read(&dir, "quant/index.html");
+        assert!(
+            html.contains("Hypothetical backtests. Past results do not predict future results.")
+        );
+        assert!(html.contains("Always invested") && html.contains("200-day filter"));
+        assert!(html.contains(r#"<svg viewBox"#), "growth chart");
+        assert!(html.contains("Market &lt;TR&gt;"), "names are escaped");
+        assert!(
+            html.contains("looks like a data error"),
+            "bad prints are disclosed"
+        );
+        assert!(html.contains(r#"href="../style.css""#));
+        // Descriptive only: none of the forbidden expressions.
+        assert_eq!(crate::summary::find_forbidden(&html), None);
         fs::remove_dir_all(&dir).unwrap();
     }
 

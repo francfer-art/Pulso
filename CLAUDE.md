@@ -337,10 +337,11 @@ is luck or overfitting", with the academic tools for it, written by hand over `&
       CAGR and max drawdown, confidence intervals, share of scenarios beating buy & hold; **"monkey"
       benchmark** (thousands of random strategies with the same exposure). Seeded PRNG, parallel threads.
       New chart: histogram.
-- [ ] **L6 – "Quant analysis" web section**: `quant/index.html` and one page per strategy: equity curve (log
-      scale), drawdowns, Monte Carlo histogram, sensitivity map, overfitting statistics, extended methodology
-      and the notice *"Hypothetical backtests. Past results do not predict future results."* Turn the
-      disabled `.nav-soon` entry in `base.html` into a real link.
+- [ ] **L6 – "Quant analysis" web section**: polish the section that already exists as a preview
+      (`quant/index.html`, built by `pulso build` since Dec 1, 2026, linked from the nav with a "Preview" tag):
+      one page per strategy, drawdowns, Monte Carlo histogram, sensitivity map, overfitting statistics,
+      extended methodology. Each phase adds its results to the preview page as it lands. Remove the "Preview"
+      tag and the early-preview notice when L4/L5 are on the page.
 - [ ] **L7 – Automation and polish**: run the lab in the workflow, measure computation time, lab snapshots,
       snapshot tests on the synthetic market, OG image, devlog and closing post.
 
@@ -362,16 +363,18 @@ go through all remaining phases without stopping; commits are made by the author
 - CLI (clap): `pulso update | build | run`, options `--assets`, `--data`, `--out`, `--base-url`.
 - `update`: incremental Yahoo download (retries/backoff, validation, atomic writes), `data/status.json`.
 - `build`: metrics → regime → summary (refuses to publish forbidden words) → correlations →
-  `data/snapshots/<date>.json` → site in `public/` (home, methodology, 9 asset pages, 404, sitemap, robots,
-  OG image). Prints returns/risk tables and the summary in the terminal.
-- Tests: 157, all offline. fmt/clippy clean.
+  `data/snapshots/<date>.json` → site in `public/` (home, methodology, one page per asset, quant analysis
+  preview, 404, sitemap, robots, OG image). Prints returns/risk tables and the summary in the terminal.
+- Tests: 161, all offline. fmt/clippy clean.
 - Nov 30, 2026: 33 assets (stocks from the US, Europe and Asia, more commodities and crypto), home table
   grouped by section, currency shown next to prices, `core` flag for the global picture, split detection.
 - Phase 7 pending verification: first push must show green CI and a green "Deploy site"; then run the
   workflow by hand (Actions → Deploy site → Run workflow) to check the update + data commit path.
 - Cloudflare: documented in `docs/deploy.md`; needs a custom domain (author's decision), then the `SITE_URL`
   variable and optional `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ZONE_ID` secrets.
-- Strategy lab: **L1 complete** (Dec 1, 2026): `pulso lab` compares buy & hold, the 200-day filter (with and
-  without costs) and cash on 11 total-return series. Next: L2 (performance statistics). The header still
-  shows a disabled "Quant analysis · Coming soon" entry (`.nav-soon` in `base.html`, not a link) until L6.
+- Strategy lab: **L1 complete** (Dec 1, 2026): `pulso lab` compares always invested, the 200-day filter (with
+  and without costs) and cash on 11 total-return series. The same results are on the site as an early
+  preview (`quant/index.html`: growth-of-1 charts on a log scale, tables, data-error notes), linked from the
+  nav as "Quant analysis · Preview" (`.nav-preview`). The benchmark is labelled "Always invested", not
+  "Buy & hold", because "buy" is a forbidden word on the site. Next: L2 (performance statistics).
 - Cloudflare + custom domain: postponed by the author.

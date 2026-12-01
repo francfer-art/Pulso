@@ -28,6 +28,9 @@ result on GitHub Pages, served behind Cloudflare for HTTPS, caching and protecti
 database, no JavaScript. Every formula is explained on the
 [methodology page](https://francfer-art.github.io/Pulso/methodology.html).
 
+A [Quant analysis](https://francfer-art.github.io/Pulso/quant/index.html) section (early preview) backtests
+simple, well-known rules on broad markets with trading costs, dividends and no hindsight.
+
 ## Running it locally
 
 Requires a recent stable [Rust toolchain](https://rustup.rs/).
