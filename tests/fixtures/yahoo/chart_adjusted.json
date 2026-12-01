@@ -1,0 +1,20 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "USD",
+          "symbol": "TLT",
+          "exchangeTimezoneName": "America/New_York",
+          "gmtoffset": -18000
+        },
+        "timestamp": [1767364200, 1767623400, 1767709800],
+        "indicators": {
+          "quote": [{ "close": [88.0, 88.5, 89.0] }],
+          "adjclose": [{ "adjclose": [86.24, null, 87.22] }]
+        }
+      }
+    ],
+    "error": null
+  }
+}

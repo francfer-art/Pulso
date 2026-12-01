@@ -31,6 +31,11 @@ const OVERLAP_DAYS: u64 = 10;
 /// Merging would then mix two scales, so the full history is downloaded again.
 const RESCALE_TOLERANCE: f64 = 0.10;
 
+/// 13-week US Treasury bill yield, in percent per year: the lab's cash rate.
+pub const CASH_YIELD_TICKER: &str = "^IRX";
+/// Key of the cash yield in the lab's part of `data/status.json`.
+const CASH_YIELD_KEY: &str = "cash_yield";
+
 /// Pause between two assets, to be gentle with the provider.
 pub const PAUSE_BETWEEN_ASSETS: Duration = Duration::from_secs(1);
 
@@ -45,6 +50,16 @@ pub fn prices_path(data_dir: &Path, id: &str) -> PathBuf {
     data_dir.join("prices").join(format!("{id}.csv"))
 }
 
+/// Where the strategy lab's dividend-adjusted history of an asset is stored.
+pub fn total_return_path(data_dir: &Path, id: &str) -> PathBuf {
+    data_dir.join("total_return").join(format!("{id}.csv"))
+}
+
+/// Where the cash yield (`^IRX`, percent per year) is stored.
+pub fn cash_yield_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("cash_yield.csv")
+}
+
 fn status_path(data_dir: &Path) -> PathBuf {
     data_dir.join("status.json")
 }
@@ -56,6 +71,10 @@ pub struct UpdateStatus {
     pub source: String,
     /// One entry per asset id, kept sorted so the file diffs nicely in git.
     pub assets: BTreeMap<String, AssetStatus>,
+    /// The strategy lab's data: one entry per lab asset, plus the cash yield.
+    /// `default` lets older status files without this field still load.
+    #[serde(default)]
+    pub lab: BTreeMap<String, AssetStatus>,
 }
 
 /// Outcome of the last update of one asset.
@@ -223,6 +242,7 @@ pub fn update_all(
         updated_at: Some(now),
         source: source.name().to_string(),
         assets: BTreeMap::new(),
+        lab: BTreeMap::new(),
     };
 
     for (index, asset) in config.assets.iter().enumerate() {
@@ -273,6 +293,106 @@ pub fn update_all(
         status.assets.insert(asset.id.clone(), entry);
     }
     status
+}
+
+// --- Strategy lab data ----------------------------------------------------------
+
+/// What the values of a series are, which decides how they are checked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Values {
+    /// Prices: must be positive.
+    Prices,
+    /// Interest rates: may be zero or negative (T-bills in March 2020).
+    Rates,
+}
+
+/// Downloads the whole history of `ticker` and replaces the file at `path`.
+/// On any error nothing is written.
+fn refresh_full(
+    source: &dyn PriceSource,
+    ticker: &str,
+    path: &Path,
+    values: Values,
+    today: NaiveDate,
+    policy: RetryPolicy,
+) -> Result<AssetStatus, UpdateError> {
+    let series = fetch_with_retry(source, ticker, full_history_start(), today, policy)?;
+    if series.is_empty() {
+        return Err(UpdateError::NoData);
+    }
+    match values {
+        Values::Prices => {
+            data::validate(&series)?;
+        }
+        Values::Rates => data::validate_dates(&series)?,
+    }
+    data::write_csv(path, &series)?;
+    Ok(AssetStatus {
+        ok: true,
+        last_date: series.last().map(|(date, _)| date),
+        error: None,
+    })
+}
+
+/// Downloads the strategy lab's data: the dividend-adjusted history of every
+/// asset with a `lab_ticker`, and the cash yield.
+///
+/// Adjusted closes are rescaled after every dividend (each one shifts the
+/// whole past a little), so they cannot be extended day by day like the raw
+/// closes: the full history is downloaded again every time. It is one
+/// request per asset either way.
+pub fn update_lab_data(
+    source: &dyn PriceSource,
+    config: &Config,
+    data_dir: &Path,
+    today: NaiveDate,
+    policy: RetryPolicy,
+    pause: Duration,
+) -> BTreeMap<String, AssetStatus> {
+    // (status key, ticker, file, kind of values)
+    let mut jobs: Vec<(String, String, PathBuf, Values)> = config
+        .assets
+        .iter()
+        .filter_map(|asset| {
+            let ticker = asset.lab_ticker.clone()?;
+            let path = total_return_path(data_dir, &asset.id);
+            Some((asset.id.clone(), ticker, path, Values::Prices))
+        })
+        .collect();
+    jobs.push((
+        CASH_YIELD_KEY.to_string(),
+        CASH_YIELD_TICKER.to_string(),
+        cash_yield_path(data_dir),
+        Values::Rates,
+    ));
+
+    let mut statuses = BTreeMap::new();
+    for (index, (key, ticker, path, values)) in jobs.into_iter().enumerate() {
+        if index > 0 {
+            thread::sleep(pause);
+        }
+        let status = match refresh_full(source, &ticker, &path, values, today, policy) {
+            Ok(status) => {
+                let last = status.last_date.map(|d| d.to_string()).unwrap_or_default();
+                println!("  {key:<12} ok      {ticker} (last {last})");
+                status
+            }
+            Err(err) => {
+                eprintln!("  {key:<12} FAILED  {ticker}: {err}");
+                AssetStatus {
+                    ok: false,
+                    // Whatever is stored stays as it was.
+                    last_date: data::read_csv(&path)
+                        .ok()
+                        .and_then(|s| s.last())
+                        .map(|l| l.0),
+                    error: Some(err.to_string()),
+                }
+            }
+        };
+        statuses.insert(key, status);
+    }
+    statuses
 }
 
 #[cfg(test)]
@@ -467,6 +587,49 @@ mod tests {
         let back = read_status(&dir);
         assert_eq!(back.updated_at, Some(now));
         assert_eq!(back.source, "Fake");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn lab_data_is_downloaded_in_full_for_lab_assets_only() {
+        let dir = temp_dir("lab");
+        let text = "[[asset]]\nid = \"a\"\nname = \"A\"\nticker = \"T\"\nkind = \"index\"\nlab_ticker = \"TR\"\n\
+                    [[asset]]\nid = \"b\"\nname = \"B\"\nticker = \"T\"\nkind = \"index\"\n";
+        let config: Config = toml::from_str(text).unwrap();
+        // Yields may be negative (T-bills in March 2020): still accepted.
+        let source = FakeSource::new(&[("2020-03-24", -0.03), ("2020-03-25", 0.02)]);
+
+        // Prices must be positive, so the asset fails while the yield is stored.
+        let statuses = update_lab_data(
+            &source,
+            &config,
+            &dir,
+            date("2020-03-25"),
+            NO_WAIT,
+            Duration::ZERO,
+        );
+        assert_eq!(statuses.len(), 2, "one lab asset plus the cash yield");
+        assert!(!statuses["a"].ok);
+        assert!(statuses[CASH_YIELD_KEY].ok);
+        assert_eq!(source.last_from.get(), Some(full_history_start()));
+        let yields = data::read_csv(&cash_yield_path(&dir)).unwrap();
+        assert_eq!(yields.closes(), [-0.03, 0.02]);
+        assert!(!total_return_path(&dir, "a").exists());
+        assert!(!total_return_path(&dir, "b").exists());
+
+        // With valid prices the asset's history is written.
+        let good = FakeSource::new(&[("2020-03-24", 100.0), ("2020-03-25", 101.0)]);
+        let statuses = update_lab_data(
+            &good,
+            &config,
+            &dir,
+            date("2020-03-25"),
+            NO_WAIT,
+            Duration::ZERO,
+        );
+        assert!(statuses["a"].ok);
+        let stored = data::read_csv(&total_return_path(&dir, "a")).unwrap();
+        assert_eq!(stored.closes(), [100.0, 101.0]);
         fs::remove_dir_all(&dir).unwrap();
     }
 

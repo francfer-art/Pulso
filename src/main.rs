@@ -99,20 +99,35 @@ fn run_update(config: &Config, data_dir: &Path) -> anyhow::Result<()> {
         "Updating {} assets from Yahoo Finance...",
         config.assets.len()
     );
-    let status = update::update_all(
+    let now = Utc::now();
+    let mut status = update::update_all(
         &source,
         config,
         data_dir,
-        Utc::now(),
+        now,
+        RetryPolicy::DEFAULT,
+        update::PAUSE_BETWEEN_ASSETS,
+    );
+
+    // The strategy lab uses dividend-adjusted closes and the T-bill yield.
+    println!("Updating the strategy lab's total-return data...");
+    std::thread::sleep(update::PAUSE_BETWEEN_ASSETS);
+    status.lab = update::update_lab_data(
+        &Yahoo::adjusted(),
+        config,
+        data_dir,
+        now.date_naive(),
         RetryPolicy::DEFAULT,
         update::PAUSE_BETWEEN_ASSETS,
     );
     update::write_status(data_dir, &status)?;
 
     let failed = status.assets.values().filter(|s| !s.ok).count();
+    let lab_failed = status.lab.values().filter(|s| !s.ok).count();
     println!(
-        "Done: {} ok, {failed} failed.",
-        status.assets.len() - failed
+        "Done: {} ok, {failed} failed (lab data: {} ok, {lab_failed} failed).",
+        status.assets.len() - failed,
+        status.lab.len() - lab_failed
     );
     Ok(())
 }

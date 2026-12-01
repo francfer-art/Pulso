@@ -30,25 +30,49 @@ const USER_AGENT: &str = concat!(
 /// the date absorbs that without needing a time-zone database.
 const DST_SAFETY_SHIFT_SECONDS: i64 = 2 * 3600;
 
+/// Which price of each daily bar to read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PriceField {
+    /// The raw close (split-adjusted, dividends not included).
+    Close,
+    /// The close adjusted for dividends too: its changes are total returns.
+    /// Yahoo rescales the whole history after every dividend.
+    AdjustedClose,
+}
+
 /// Yahoo Finance as a [`PriceSource`].
 pub struct Yahoo {
     agent: ureq::Agent,
+    field: PriceField,
 }
 
 impl Yahoo {
+    /// Raw closes, used by the market thermometer.
     pub fn new() -> Yahoo {
+        Yahoo::with_field(PriceField::Close)
+    }
+
+    /// Dividend-adjusted closes, used by the strategy lab.
+    pub fn adjusted() -> Yahoo {
+        Yahoo::with_field(PriceField::AdjustedClose)
+    }
+
+    fn with_field(field: PriceField) -> Yahoo {
         let agent = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(30)))
             .user_agent(USER_AGENT)
             .build()
             .into();
-        Yahoo { agent }
+        Yahoo { agent, field }
     }
 }
 
 impl PriceSource for Yahoo {
     fn name(&self) -> &str {
-        "Yahoo Finance"
+        match self.field {
+            PriceField::Close => "Yahoo Finance",
+            PriceField::AdjustedClose => "Yahoo Finance (adjusted closes)",
+        }
     }
 
     fn daily_closes(
@@ -67,7 +91,7 @@ impl PriceSource for Yahoo {
             .body_mut()
             .read_to_string()
             .map_err(|err| SourceError::Network(err.to_string()))?;
-        parse_chart(&body, ticker)
+        parse_chart(&body, ticker, self.field)
     }
 }
 
@@ -138,6 +162,15 @@ struct Meta {
 #[derive(Deserialize)]
 struct Indicators {
     quote: Vec<Quote>,
+    // Only present for some instruments and requests.
+    #[serde(default)]
+    adjclose: Vec<AdjClose>,
+}
+
+#[derive(Deserialize)]
+struct AdjClose {
+    #[serde(default)]
+    adjclose: Vec<Option<f64>>,
 }
 
 #[derive(Deserialize)]
@@ -147,8 +180,8 @@ struct Quote {
     close: Vec<Option<f64>>,
 }
 
-/// Turns Yahoo's JSON answer into a [`Series`].
-fn parse_chart(json: &str, ticker: &str) -> Result<Series, SourceError> {
+/// Turns Yahoo's JSON answer into a [`Series`] of the chosen price.
+fn parse_chart(json: &str, ticker: &str, field: PriceField) -> Result<Series, SourceError> {
     let response: ChartResponse =
         serde_json::from_str(json).map_err(|err| SourceError::Parse(err.to_string()))?;
 
@@ -166,12 +199,12 @@ fn parse_chart(json: &str, ticker: &str) -> Result<Series, SourceError> {
         .and_then(|results| results.into_iter().next())
         .ok_or_else(|| SourceError::Parse("no result".to_string()))?;
 
-    let closes = result
-        .indicators
-        .quote
-        .first()
-        .map(|quote| quote.close.as_slice())
-        .unwrap_or(&[]);
+    let indicators = &result.indicators;
+    let closes = match field {
+        PriceField::Close => indicators.quote.first().map(|q| q.close.as_slice()),
+        PriceField::AdjustedClose => indicators.adjclose.first().map(|a| a.adjclose.as_slice()),
+    }
+    .unwrap_or(&[]);
     if closes.len() != result.timestamp.len() {
         return Err(SourceError::Parse(format!(
             "{} timestamps but {} closes",
@@ -218,7 +251,7 @@ mod tests {
 
     #[test]
     fn parses_bars_and_fixes_daylight_saving_dates() {
-        let series = parse_chart(&fixture("chart_dst.json"), "GC=F").unwrap();
+        let series = parse_chart(&fixture("chart_dst.json"), "GC=F", PriceField::Close).unwrap();
         // Summer bars at 04:00 UTC with a winter offset of -5 h would naively
         // be 23:00 of the previous day. The null close on Jul 2 is skipped.
         assert_eq!(
@@ -229,20 +262,33 @@ mod tests {
     }
 
     #[test]
+    fn reads_adjusted_closes_when_asked() {
+        let json = fixture("chart_adjusted.json");
+        let raw = parse_chart(&json, "TLT", PriceField::Close).unwrap();
+        assert_eq!(raw.closes(), [88.0, 88.5, 89.0]);
+
+        // The adjusted series skips the day whose adjusted close is null.
+        let adjusted = parse_chart(&json, "TLT", PriceField::AdjustedClose).unwrap();
+        assert_eq!(adjusted.dates(), [date("2026-01-02"), date("2026-01-06")]);
+        assert_eq!(adjusted.closes(), [86.24, 87.22]);
+    }
+
+    #[test]
     fn not_found_error() {
-        let err = parse_chart(&fixture("chart_not_found.json"), "NOPE").unwrap_err();
+        let err =
+            parse_chart(&fixture("chart_not_found.json"), "NOPE", PriceField::Close).unwrap_err();
         assert!(matches!(err, SourceError::NotFound(t) if t == "NOPE"));
     }
 
     #[test]
     fn range_without_bars_is_empty() {
-        let series = parse_chart(&fixture("chart_empty.json"), "^GSPC").unwrap();
+        let series = parse_chart(&fixture("chart_empty.json"), "^GSPC", PriceField::Close).unwrap();
         assert!(series.is_empty());
     }
 
     #[test]
     fn garbage_is_parse_error() {
-        let err = parse_chart("<html>busy</html>", "X").unwrap_err();
+        let err = parse_chart("<html>busy</html>", "X", PriceField::Close).unwrap_err();
         assert!(matches!(err, SourceError::Parse(_)));
     }
 

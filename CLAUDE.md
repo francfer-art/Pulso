@@ -290,14 +290,27 @@ is luck or overfitting", with the academic tools for it, written by hand over `&
 - Pure functions, offline tests with hand-computed examples, reusing `metrics.rs`.
 
 **Decisions (Dec 1, 2026)**
-- **Total return**: the lab uses dividend-adjusted closes (Yahoo `adjclose`) and T-bills (`^IRX`) as the
-  cash return, stored apart from the thermometer's raw closes. `adjclose` is rescaled after every dividend;
-  the rescale detection in `update.rs` (full re-download) handles it.
+- **Total return**: the lab uses dividend-adjusted closes (Yahoo `adjclose`) of an investable version of
+  each asset (`lab_ticker` in `assets.toml`) and T-bills (`^IRX`) as the cash return, stored apart from the
+  thermometer's raw closes in `data/total_return/<id>.csv` and `data/cash_yield.csv`. `adjclose` is rescaled
+  after every dividend (~0.5%, below the 10% split detector), so `update` downloads these series **in full**
+  every run (one request each) instead of merging.
 - **Universe: core assets only** (indices, commodities, bonds, currency, Bitcoin). Single stocks are left out
   because they were picked today, knowing their past (survivorship bias); the site explains why.
 - **Default cost: 10 bps** per unit of turnover, configurable.
 - Still open (ask when the phase starts): own PRNG vs `rand` (L5), `std::thread` vs `rayon` (L5),
   daily vs weekly recomputation (L7).
+
+**Lab data notes** (checked Dec 1, 2026)
+- Yahoo indices (`^GSPC`, `^IBEX`...) are price indices: their `adjclose` has no dividends. Proxies: S&P 500
+  `^SP500TR` (1988), Nasdaq 100 `QQQ` (1999), IBEX `LYXIB.MC` (2008), Euro Stoxx 50 `EXW1.DE` (2008), Nikkei
+  `1330.T` (2008; `1321.T` has a broken negative adjusted close in 2009), gold `GLD`, silver `SLV`, Brent
+  `BNO`, copper `CPER` (ETFs, not front-month futures, which jump at each roll), `TLT`, `BTC-USD`. EUR/USD
+  and the VIX are not in the lab (no investable total-return version).
+- `^IRX` is a yield in percent and was negative in March 2020: stored as is (only dates are validated) and
+  turned into daily cash returns by `lab::cash` (actual/360, last yield known at the previous close).
+- `CPER` has isolated one-day spikes (Dec 4-5, 2014 and Feb 2-3, 2015: −33%/+50%, −29%/+46%): bad prints to
+  be filtered when loading lab data (a big move fully reversed the next day), logged, raw files untouched.
 
 **Phases**
 - [ ] **L1 – Backtest engine**: multi-asset portfolios with target weights per day (`None` = hold and let

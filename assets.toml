@@ -16,6 +16,10 @@
 #   core          Optional. Core assets make up the "global picture": the market regime,
 #                 the correlation heatmap and the summary. Defaults to true for every
 #                 kind except stock. Other assets get their row and their page.
+#   lab_ticker    Optional, core assets only. An investable version that includes
+#                 dividends, used by the strategy lab (its adjusted close is used):
+#                 a total-return index (^SP500TR) or an ETF that tracks the asset
+#                 (GLD for gold). Assets without one are not part of the lab.
 #
 # A level_indicator (like the VIX) is shown as a value and a percentile only:
 # no returns or drawdown are computed on it.
@@ -29,6 +33,7 @@ id = "sp500"
 name = "S&P 500"
 ticker = "^GSPC"
 kind = "index"
+lab_ticker = "^SP500TR"
 currency = "USD"
 
 [[asset]]
@@ -36,6 +41,7 @@ id = "nasdaq100"
 name = "Nasdaq 100"
 ticker = "^NDX"
 kind = "index"
+lab_ticker = "QQQ"
 currency = "USD"
 
 [[asset]]
@@ -43,6 +49,7 @@ id = "ibex35"
 name = "IBEX 35"
 ticker = "^IBEX"
 kind = "index"
+lab_ticker = "LYXIB.MC"
 currency = "EUR"
 
 [[asset]]
@@ -50,6 +57,7 @@ id = "eurostoxx50"
 name = "Euro Stoxx 50"
 ticker = "^STOXX50E"
 kind = "index"
+lab_ticker = "EXW1.DE"
 currency = "EUR"
 
 [[asset]]
@@ -57,6 +65,7 @@ id = "nikkei225"
 name = "Nikkei 225"
 ticker = "^N225"
 kind = "index"
+lab_ticker = "1330.T"
 currency = "JPY"
 
 [[asset]]
@@ -64,6 +73,7 @@ id = "gold"
 name = "Gold"
 ticker = "GC=F"
 kind = "commodity"
+lab_ticker = "GLD"
 currency = "USD"
 
 [[asset]]
@@ -71,6 +81,7 @@ id = "silver"
 name = "Silver"
 ticker = "SI=F"
 kind = "commodity"
+lab_ticker = "SLV"
 currency = "USD"
 
 [[asset]]
@@ -79,6 +90,7 @@ name = "Brent crude oil"
 short_name = "Oil"
 ticker = "BZ=F"
 kind = "commodity"
+lab_ticker = "BNO"
 currency = "USD"
 
 [[asset]]
@@ -86,6 +98,7 @@ id = "copper"
 name = "Copper"
 ticker = "HG=F"
 kind = "commodity"
+lab_ticker = "CPER"
 currency = "USD"
 
 [[asset]]
@@ -94,6 +107,7 @@ name = "US long-term Treasuries (TLT)"
 short_name = "Treasuries"
 ticker = "TLT"
 kind = "fixed_income"
+lab_ticker = "TLT"
 currency = "USD"
 
 [[asset]]
@@ -263,6 +277,7 @@ id = "bitcoin"
 name = "Bitcoin"
 ticker = "BTC-USD"
 kind = "crypto"
+lab_ticker = "BTC-USD"
 currency = "USD"
 
 [[asset]]

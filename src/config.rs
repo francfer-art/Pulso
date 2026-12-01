@@ -34,6 +34,10 @@ pub struct Asset {
     core: Option<bool>,
     /// Optional; read it through [`Asset::section`].
     section: Option<String>,
+    /// Optional ticker of an investable version that includes dividends (a
+    /// total-return index or an ETF), used by the strategy lab. Only core
+    /// assets may have one; assets without it are not part of the lab.
+    pub lab_ticker: Option<String>,
 }
 
 /// What kind of instrument an asset is. In the TOML file it is written in
@@ -187,6 +191,16 @@ fn validate(config: &Config) -> Result<(), ConfigError> {
         if asset.section.as_ref().is_some_and(|s| s.trim().is_empty()) {
             return Err(invalid("section is empty"));
         }
+        if let Some(ticker) = &asset.lab_ticker {
+            if ticker.trim().is_empty() {
+                return Err(invalid("lab_ticker is empty"));
+            }
+            // Single stocks were picked knowing how they did (survivorship
+            // bias): backtests on them would look better than they should.
+            if !asset.is_core() {
+                return Err(invalid("lab_ticker is only allowed on core assets"));
+            }
+        }
         if asset.days_per_year == Some(0) {
             return Err(invalid("days_per_year must be greater than zero"));
         }
@@ -266,6 +280,20 @@ mod tests {
         assert_eq!(core, [true, false, false, true]);
         let sections: Vec<&str> = config.assets.iter().map(Asset::section).collect();
         assert_eq!(sections, ["Markets", "Stocks", "Crypto", "US stocks"]);
+    }
+
+    #[test]
+    fn lab_ticker_only_on_core_assets() {
+        let ok = parse_config(&asset_toml("a", "index", "lab_ticker = \"^TR\"")).unwrap();
+        assert_eq!(ok.assets[0].lab_ticker.as_deref(), Some("^TR"));
+
+        let stock = asset_toml("b", "stock", "lab_ticker = \"B\"");
+        let err = parse_config(&stock).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "asset 'b': lab_ticker is only allowed on core assets"
+        );
+        assert!(parse_config(&asset_toml("c", "index", "lab_ticker = \"\"")).is_err());
     }
 
     #[test]

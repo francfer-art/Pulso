@@ -205,6 +205,7 @@ pub const SUSPICIOUS_JUMP: f64 = 0.25;
 /// duplicates) and every close positive. Returns the suspicious jumps, which
 /// are not errors (markets do crash) but deserve a warning in the log.
 pub fn validate(series: &Series) -> Result<Vec<Jump>, DataError> {
+    validate_dates(series)?;
     let mut jumps = Vec::new();
     for i in 0..series.len() {
         let (date, close) = (series.dates[i], series.closes[i]);
@@ -214,19 +215,27 @@ pub fn validate(series: &Series) -> Result<Vec<Jump>, DataError> {
         if i == 0 {
             continue;
         }
-        let previous = series.dates[i - 1];
-        if date == previous {
-            return Err(DataError::DuplicateDate { date });
-        }
-        if date < previous {
-            return Err(DataError::NotSorted { date });
-        }
         let change = close / series.closes[i - 1] - 1.0;
         if change.abs() > SUSPICIOUS_JUMP {
             jumps.push(Jump { date, change });
         }
     }
     Ok(jumps)
+}
+
+/// Checks only the dates: strictly increasing (sorted, no duplicates). For
+/// series whose values may be zero or negative, like interest rates.
+pub fn validate_dates(series: &Series) -> Result<(), DataError> {
+    for pair in series.dates.windows(2) {
+        let (previous, date) = (pair[0], pair[1]);
+        if date == previous {
+            return Err(DataError::DuplicateDate { date });
+        }
+        if date < previous {
+            return Err(DataError::NotSorted { date });
+        }
+    }
+    Ok(())
 }
 
 /// Combines the stored history with freshly downloaded data. When both have
