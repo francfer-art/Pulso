@@ -8,7 +8,7 @@ sits in front for a custom domain, caching and protection.
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | every push and pull request | `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` |
-| `deploy.yml` | weekdays at 22:30 UTC, and by hand | `pulso run` (download + build), commit `data/` if it changed, deploy |
+| `deploy.yml` | weekdays at 22:30 UTC (backup at 01:30 UTC), and by hand | `pulso run` (download + build), commit `data/` if it changed, deploy |
 | `deploy.yml` | every push to `main` | `pulso build` from the committed data (no network), deploy |
 
 - Only `public/` is uploaded to Pages, so nothing else in the repository is reachable from the site.

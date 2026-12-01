@@ -228,6 +228,8 @@ When in doubt, ask before adding a dependency.
   `data/` and deploy; pushes to `main` only do `pulso build` (no network) and deploy. `SITE_URL` repo variable
   sets the public URL; optional Cloudflare cache purge if the `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ZONE_ID` secrets exist:
   - Triggered by `schedule` Monday to Friday after the US close (e.g. `30 22 * * 1-5` in UTC) and by `workflow_dispatch` to run it manually.
+  - A backup schedule (`30 1 * * 2-6`) covers runs that GitHub drops under load (it happened on Nov 30, 2026: no
+    scheduled run at all). If both ran, the second finds no changes and commits nothing.
   - Steps: checkout, Rust toolchain with cache, `cargo run --release -- run`, commit `data/` if it changed, deploy `public/` with `actions/upload-pages-artifact` + `actions/deploy-pages`.
   - Minimum required permissions (`contents: write`, `pages: write`, `id-token: write`).
 - A separate CI workflow for push and PR: `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test`.
