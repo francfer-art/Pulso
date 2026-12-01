@@ -199,7 +199,8 @@ src/
   site.rs        # page rendering with askama → public/
   format.rs      # number, percentage and date formatting
   report.rs      # plain-text terminal table (returns per asset)
-  lab/           # strategy lab (backtests): engine.rs, ...
+  lab/           # strategy lab (pure): engine (weights → returns), cash (T-bill returns),
+                 # clean (bad-print filter), rules (L1 rules), stats (summary), mod (comparison table)
 templates/       # askama templates (.html)
 static/          # style.css, favicon
 assets.toml
@@ -216,6 +217,7 @@ docs/devlog/     # development log for LinkedIn
 pulso update          # download missing data
 pulso build           # compute and generate public/ from data/ (no network)
 pulso run             # update + build
+pulso lab             # strategy lab backtests, printed in the terminal (no network)
 ```
 
 ### Dependencies (add only when needed)
@@ -313,7 +315,7 @@ is luck or overfitting", with the academic tools for it, written by hand over `&
   be filtered when loading lab data (a big move fully reversed the next day), logged, raw files untouched.
 
 **Phases**
-- [ ] **L1 – Backtest engine**: multi-asset portfolios with target weights per day (`None` = hold and let
+- [x] **L1 – Backtest engine**: multi-asset portfolios with target weights per day (`None` = hold and let
       weights drift). The target decided at close *t* is executed at close *t+1*. Cost = bps × turnover
       (Σ|w_target − w_current|). Uninvested weight earns the cash rate (negative cash = borrowing at that rate).
       Total-return data (`adjclose`, `^IRX`). Tests: always-in without costs = buy & hold, costs never improve
@@ -362,13 +364,14 @@ go through all remaining phases without stopping; commits are made by the author
 - `build`: metrics → regime → summary (refuses to publish forbidden words) → correlations →
   `data/snapshots/<date>.json` → site in `public/` (home, methodology, 9 asset pages, 404, sitemap, robots,
   OG image). Prints returns/risk tables and the summary in the terminal.
-- Tests: 134, all offline. fmt/clippy clean.
+- Tests: 157, all offline. fmt/clippy clean.
 - Nov 30, 2026: 33 assets (stocks from the US, Europe and Asia, more commodities and crypto), home table
   grouped by section, currency shown next to prices, `core` flag for the global picture, split detection.
 - Phase 7 pending verification: first push must show green CI and a green "Deploy site"; then run the
   workflow by hand (Actions → Deploy site → Run workflow) to check the update + data commit path.
 - Cloudflare: documented in `docs/deploy.md`; needs a custom domain (author's decision), then the `SITE_URL`
   variable and optional `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ZONE_ID` secrets.
-- Strategy lab: L1 in progress (Dec 1, 2026). The header still shows a disabled "Quant analysis · Coming
-  soon" entry (`.nav-soon` in `base.html`, not a link) until L6.
+- Strategy lab: **L1 complete** (Dec 1, 2026): `pulso lab` compares buy & hold, the 200-day filter (with and
+  without costs) and cash on 11 total-return series. Next: L2 (performance statistics). The header still
+  shows a disabled "Quant analysis · Coming soon" entry (`.nav-soon` in `base.html`, not a link) until L6.
 - Cloudflare + custom domain: postponed by the author.

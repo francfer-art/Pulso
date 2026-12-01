@@ -10,6 +10,7 @@
 
 use std::path::{Path, PathBuf};
 
+use anyhow::Context;
 use chrono::Utc;
 use clap::{Parser, Subcommand};
 
@@ -18,12 +19,6 @@ mod charts;
 mod config;
 mod data;
 mod format;
-// The lab is wired into the CLI (`pulso lab`) at the end of phase L1; until
-// then only its tests use it.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "wired into the CLI at the end of phase L1")
-)]
 mod lab;
 mod metrics;
 mod regime;
@@ -72,6 +67,8 @@ enum Command {
     Build,
     /// Update, then build.
     Run,
+    /// Run the strategy lab's backtests and print them (no network).
+    Lab,
 }
 
 /// Returns the one-line banner shown when the program starts.
@@ -222,6 +219,58 @@ fn run_build(config: &Config, cli: &Cli) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// `pulso lab`
+fn run_lab(config: &Config, data_dir: &Path) -> anyhow::Result<()> {
+    let yield_path = update::cash_yield_path(data_dir);
+    let yields = data::read_csv(&yield_path)
+        .with_context(|| format!("{}: run `pulso update` first", yield_path.display()))?;
+
+    println!(
+        "\nHypothetical backtests on total-return data. Signals at the close, executed at the next close;"
+    );
+    println!(
+        "costs of {} bps per unit traded; cash earns the 13-week T-bill rate. Past results do not predict future results.\n",
+        lab::engine::DEFAULT_COST_BPS
+    );
+
+    let mut results = Vec::new();
+    for asset in &config.assets {
+        let Some(ticker) = &asset.lab_ticker else {
+            continue;
+        };
+        let path = update::total_return_path(data_dir, &asset.id);
+        let series = match data::read_csv(&path) {
+            Ok(series) => series,
+            Err(err) => {
+                eprintln!("warning: {}: {err}", asset.id);
+                continue;
+            }
+        };
+        let (closes, spikes) = lab::clean::remove_spikes(series.dates(), series.closes());
+        for spike in &spikes {
+            println!(
+                "note: {ticker}: the close of {} ({} in one day, undone the next) looks like a bad print; replaced by the previous close",
+                spike.date,
+                format::format_signed_percent(spike.change, 1)
+            );
+        }
+        let input = lab::LabAsset {
+            name: asset.name.clone(),
+            ticker: ticker.clone(),
+            cash: lab::cash::cash_returns(series.dates(), yields.dates(), yields.closes()),
+            dates: series.dates().to_vec(),
+            closes,
+            days_per_year: asset.days_per_year(),
+        };
+        if let Some(result) = lab::compare_rules(&input)? {
+            results.push(result);
+        }
+    }
+    println!();
+    print!("{}", lab::results_table(&results));
+    Ok(())
+}
+
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     println!("{}", banner());
@@ -234,6 +283,7 @@ fn main() -> anyhow::Result<()> {
             run_update(&config, &cli.data)?;
             run_build(&config, &cli)
         }
+        Command::Lab => run_lab(&config, &cli.data),
     }
 }
 

@@ -54,13 +54,6 @@ pub struct Backtest {
     pub exposure: Vec<f64>,
 }
 
-impl Backtest {
-    /// Number of days with a trade.
-    pub fn trades(&self) -> usize {
-        self.turnover.iter().filter(|&&t| t > 0.0).count()
-    }
-}
-
 /// Inputs the engine refuses to work with.
 #[derive(Debug, Clone, PartialEq)]
 pub enum BacktestError {
@@ -253,6 +246,11 @@ mod tests {
 
     const EPS: f64 = 1e-12;
 
+    /// Number of days with a trade.
+    fn trades(bt: &Backtest) -> usize {
+        bt.turnover.iter().filter(|&&t| t > 0.0).count()
+    }
+
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() < EPS
     }
@@ -293,7 +291,7 @@ mod tests {
             let equity = equity_curve(&bt.returns);
             let expected = CLOSES[7] / buy_price;
             assert!(close(*equity.last().unwrap(), expected), "lag {lag}");
-            assert_eq!(bt.trades(), 1, "rebalancing 1.0 to 1.0 is not a trade");
+            assert_eq!(trades(&bt), 1, "rebalancing 1.0 to 1.0 is not a trade");
         }
     }
 
