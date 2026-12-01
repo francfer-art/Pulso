@@ -111,6 +111,72 @@ pub fn sample_std_dev(values: &[f64]) -> Option<f64> {
     Some((squares / (values.len() - 1) as f64).sqrt())
 }
 
+/// Central moments of order 2, 3 and 4 (dividing by `n`), with fewer than
+/// three values or no variance giving `None`.
+fn central_moments(values: &[f64]) -> Option<(f64, f64, f64)> {
+    if values.len() < 3 {
+        return None;
+    }
+    let mean = mean(values)?;
+    let n = values.len() as f64;
+    let (mut m2, mut m3, mut m4) = (0.0, 0.0, 0.0);
+    for &x in values {
+        let d = x - mean;
+        m2 += d * d;
+        m3 += d * d * d;
+        m4 += d * d * d * d;
+    }
+    let (m2, m3, m4) = (m2 / n, m3 / n, m4 / n);
+    (m2 > 0.0).then_some((m2, m3, m4))
+}
+
+/// Skewness, `m3 / m2^1.5`: 0 for a symmetric distribution, negative when
+/// large losses are more common than large gains.
+pub fn skewness(values: &[f64]) -> Option<f64> {
+    let (m2, m3, _) = central_moments(values)?;
+    Some(m3 / m2.powf(1.5))
+}
+
+/// Kurtosis, `m4 / m2^2` (3 for a normal distribution; more means fatter
+/// tails: extreme days are more frequent than a bell curve suggests).
+pub fn kurtosis(values: &[f64]) -> Option<f64> {
+    let (m2, _, m4) = central_moments(values)?;
+    Some(m4 / (m2 * m2))
+}
+
+/// Standard normal cumulative distribution `Φ(x)`: the probability that a
+/// standard normal variable is at most `x`. Φ(0) = 0.5, Φ(1.96) ≈ 0.975.
+pub fn normal_cdf(x: f64) -> f64 {
+    0.5 * erfc(-x / std::f64::consts::SQRT_2)
+}
+
+/// Complementary error function. Rust's standard library has no `erf`, so
+/// this is the Chebyshev approximation from *Numerical Recipes* (relative
+/// error below 1.2e-7 everywhere, plenty for a probability shown with no
+/// decimals).
+fn erfc(x: f64) -> f64 {
+    let z = x.abs();
+    let t = 1.0 / (1.0 + 0.5 * z);
+    // Horner's rule, from the highest coefficient down.
+    let poly = [
+        -1.265_512_23,
+        1.000_023_68,
+        0.374_091_96,
+        0.096_784_18,
+        -0.186_288_06,
+        0.278_868_07,
+        -1.135_203_98,
+        1.488_515_87,
+        -0.822_152_23,
+        0.170_872_77,
+    ]
+    .iter()
+    .rev()
+    .fold(0.0, |acc, c| acc * t + c);
+    let value = t * (-z * z + poly).exp();
+    if x >= 0.0 { value } else { 2.0 - value }
+}
+
 /// Annualized realized volatility over the last `window` daily returns:
 /// `sample_std_dev(r) * sqrt(days_per_year)`. Needs `window + 1` closes.
 pub fn realized_volatility(closes: &[f64], window: usize, days_per_year: u32) -> Option<f64> {
@@ -337,6 +403,31 @@ pub fn pearson_correlation(xs: &[f64], ys: &[f64]) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skewness_and_kurtosis_by_hand() {
+        // Symmetric: no skew. [1, 2, 3]: m2 = 2/3, m4 = 2/9, kurtosis = 1.5.
+        assert!(skewness(&[1.0, 2.0, 3.0]).unwrap().abs() < 1e-12);
+        assert!((kurtosis(&[1.0, 2.0, 3.0]).unwrap() - 1.5).abs() < 1e-12);
+        // One big loss: negative skew.
+        assert!(skewness(&[1.0, 1.0, 1.0, -5.0]).unwrap() < 0.0);
+        assert_eq!(skewness(&[1.0, 1.0, 1.0]), None);
+        assert_eq!(kurtosis(&[1.0, 2.0]), None);
+    }
+
+    #[test]
+    fn normal_cdf_known_values() {
+        let cases = [
+            (0.0, 0.5),
+            (1.0, 0.841_344_746),
+            (-1.0, 0.158_655_254),
+            (1.96, 0.975_002_105),
+            (-3.0, 0.001_349_898),
+        ];
+        for (x, expected) in cases {
+            assert!((normal_cdf(x) - expected).abs() < 1e-7, "Φ({x})");
+        }
+    }
 
     /// The 10 closes in `tests/fixtures/sample.csv`.
     const SAMPLE: [f64; 10] = [

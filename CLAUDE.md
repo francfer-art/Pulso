@@ -329,7 +329,7 @@ is luck or overfitting", with the academic tools for it, written by hand over `&
       Total-return data (`adjclose`, `^IRX`). Tests: always-in without costs = buy & hold, costs never improve
       a result, anti-look-ahead (changing future data never changes past results), hand-computed drift.
       Output: `pulso lab` terminal table, buy & hold vs simple rules.
-- [ ] **L2 – Performance statistics**: CAGR, volatility, Sharpe, Sortino, max drawdown, Calmar, Ulcer index,
+- [x] **L2 – Performance statistics**: CAGR, volatility, Sharpe, Sortino, max drawdown, Calmar, Ulcer index,
       exposure, turnover, best/worst year; **Probabilistic Sharpe Ratio** (Bailey & López de Prado: accounts
       for skewness, kurtosis and sample length) and Sharpe confidence intervals.
 - [ ] **L3 – Strategy catalogue**: `trait Strategy` (vs a C table of function pointers), `Box<dyn Strategy>`,
@@ -373,7 +373,7 @@ go through all remaining phases without stopping; commits are made by the author
 - `build`: metrics → regime → summary (refuses to publish forbidden words) → correlations →
   `data/snapshots/<date>.json` → site in `public/` (home, methodology, one page per asset, quant analysis
   preview, 404, sitemap, robots, OG image). Prints returns/risk tables and the summary in the terminal.
-- Tests: 166, all offline. fmt/clippy clean.
+- Tests: 177, all offline. fmt/clippy clean.
 - Nov 30, 2026: 33 assets (stocks from the US, Europe and Asia, more commodities and crypto), home table
   grouped by section, currency shown next to prices, `core` flag for the global picture, split detection.
 - Phase 7 pending verification: first push must show green CI and a green "Deploy site"; then run the
@@ -386,5 +386,9 @@ go through all remaining phases without stopping; commits are made by the author
   nav as "Quant analysis · Preview" (`.nav-preview`). The benchmark is labelled "Always invested", not
   "Buy & hold", because "buy" is a forbidden word on the site. Each market also shows the filter's entries
   and exits (chart with ▲/▼ markers, latest decisions, current position sentence); `pulso lab` prints the
-  same sentences. Next: L2 (performance statistics).
+  same sentences. **L2 complete** (Dec 1, 2026): Sharpe with 95% interval, PSR (shown as "> 99%"/"< 1%" at
+  the ends, never 100%), Sortino, Calmar (only with a drawdown ≥ 1%), Ulcer, turnover/yr, best/worst full
+  calendar year, and the filter's completed stays (share with a gain, length, average change); second
+  table in `pulso lab` and on the page. `metrics.rs` gained skewness, kurtosis and `normal_cdf` (own `erfc`,
+  Numerical Recipes, error < 1.2e-7). Next: L3 (strategy catalogue).
 - Cloudflare + custom domain: postponed by the author.

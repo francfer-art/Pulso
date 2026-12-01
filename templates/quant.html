@@ -4,7 +4,7 @@
     <section class="intro prose">
       <h1>Quant analysis <span class="soon-tag">Preview</span></h1>
       <p class="lead">How simple, well-known rules would have behaved in the past, measured with an honest backtest: trading costs included, no hindsight, dividends and interest counted.</p>
-      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> The entries and exits below show what a mechanical rule did and where it stands; they are a description, not advice. Early preview: one rule, one parameter and no overfitting tests yet, so a rule that looks better here may simply have been lucky. Statistical tests, more rules and Monte Carlo simulations are on the way.</p>
+      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> The entries and exits below show what a mechanical rule did and where it stands; they are a description, not advice. Early preview: one rule and one parameter. The Sharpe intervals give a first measure of uncertainty, but there are no overfitting tests yet, so a rule that looks better here may simply have been lucky. More rules, overfitting tests and Monte Carlo simulations are on the way.</p>
     </section>
 
     <section class="prose" aria-labelledby="rules-title">
@@ -59,10 +59,44 @@
 {% endfor %}          </tbody>
         </table>
       </div>
+      <h3>Risk-adjusted return and uncertainty</h3>
+      <div class="table-scroll" role="region" aria-label="{{ asset.name }}: risk-adjusted statistics by rule" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Rule</th>
+              <th scope="col" class="num">Sharpe</th>
+              <th scope="col" class="num"><abbr title="95% confidence interval of the Sharpe ratio: wider when the history is shorter or more irregular">95% interval</abbr></th>
+              <th scope="col" class="num"><abbr title="Probabilistic Sharpe Ratio: probability that the true Sharpe ratio is above zero">P(Sharpe &gt; 0)</abbr></th>
+              <th scope="col" class="num">Sortino</th>
+              <th scope="col" class="num">Calmar</th>
+              <th scope="col" class="num">Ulcer</th>
+              <th scope="col" class="num"><abbr title="Units traded per year: going all in and all out again is 2">Turnover/yr</abbr></th>
+              <th scope="col" class="num">Best year</th>
+              <th scope="col" class="num">Worst year</th>
+            </tr>
+          </thead>
+          <tbody>
+{% for row in asset.risk_rows %}            <tr>
+              <th scope="row">{{ row.rule }}</th>
+              <td class="num">{{ row.sharpe }}</td>
+              <td class="num">{{ row.interval }}</td>
+              <td class="num">{{ row.psr }}</td>
+              <td class="num">{{ row.sortino }}</td>
+              <td class="num">{{ row.calmar }}</td>
+              <td class="num">{{ row.ulcer }}</td>
+              <td class="num">{{ row.turnover }}</td>
+              <td class="num {{ row.best_year.class }}">{{ row.best_year.text }}</td>
+              <td class="num {{ row.worst_year.class }}">{{ row.worst_year.text }}</td>
+            </tr>
+{% endfor %}          </tbody>
+        </table>
+      </div>
 {% for note in asset.notes %}      <p class="note">{{ note }}</p>
 {% endfor %}
       <h3>Entries and exits of the {{ filter_window }}-day filter</h3>
 {% if !asset.position.is_empty() %}      <p class="position">{{ asset.position }}</p>
+{% endif %}{% if !asset.stays.is_empty() %}      <p class="note">{{ asset.stays }}</p>
 {% endif %}{% if !asset.decisions_chart.is_empty() %}      <figure class="chart">
         {{ asset.decisions_chart|safe }}
         <figcaption class="legend"><span><i class="l-price"></i>Price (dividend-adjusted)</span><span><i class="l-ma-long"></i>{{ filter_window }}-session average</span><span><b class="mk-up">▲</b>Entered</span><span><b class="mk-down">▼</b>Left</span><span>Last two years</span></figcaption>
@@ -103,6 +137,17 @@
         <li><strong>In market</strong>: share of the time invested.</li>
         <li><strong>Trades</strong>: days on which the rule changed its position.</li>
         <li><strong>Growth of 1</strong>: what 1 unit became by the end, before taxes.</li>
+      </ul>
+      <p>Risk-adjusted measures. They use <strong>returns above cash</strong> (<code>e = r − c</code>): money in T-bills earns a return without taking any risk, so only what a rule earned on top of that counts.</p>
+      <ul>
+        <li><strong>Sharpe ratio</strong>: average excess return divided by its volatility, annualized: <code>mean(e) / std(e) × √N</code>, with N = 252 trading days (365 for Bitcoin). Return per unit of risk; around 0.5 is typical of a stock index over decades.</li>
+        <li><strong>95% interval</strong>: a Sharpe ratio measured on a finite, irregular history is uncertain. Its standard error is <code>√((1 − γ<sub>3</sub>·SR + (γ<sub>4</sub> − 1)/4·SR²) / (n − 1))</code> (Mertens; Bailey and López de Prado), where n is the number of days, γ<sub>3</sub> the skewness and γ<sub>4</sub> the kurtosis of daily returns: fewer days, larger losses than gains or fatter tails widen it. When the intervals of two rules overlap widely, the history holds little evidence that one is better than the other (a proper comparison of two rules comes in a later phase).</li>
+        <li><strong>P(Sharpe &gt; 0)</strong>, the Probabilistic Sharpe Ratio: <code>Φ(SR / standard error)</code>, an estimate of the probability that the true Sharpe ratio is above zero, given the sample. It says nothing about the future; it measures how much evidence the past contains.</li>
+        <li><strong>Sortino ratio</strong>: like the Sharpe ratio, but only days below zero count as risk (<code>√(mean(min(e, 0)²))</code>).</li>
+        <li><strong>Calmar ratio</strong>: CAGR divided by the size of the maximum drawdown. Not shown when the worst fall is below 1%.</li>
+        <li><strong>Ulcer index</strong>: <code>√(mean(D<sub>t</sub>²))</code> over the daily drawdowns D<sub>t</sub>. Unlike the maximum drawdown, it grows with how deep and how long the falls lasted.</li>
+        <li><strong>Turnover per year</strong>: units traded per year; going all in and all out again is 2. Each unit costs {{ cost_bps }} basis points here.</li>
+        <li><strong>Best and worst year</strong>: the calendar years fully inside the period.</li>
       </ul>
     </section>
 {% endblock %}

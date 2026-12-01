@@ -244,6 +244,20 @@ struct QuantRow {
     growth: String,
 }
 
+/// One rule's risk-adjusted statistics (phase L2).
+struct RiskRow {
+    rule: String,
+    sharpe: String,
+    interval: String,
+    psr: String,
+    sortino: String,
+    calmar: String,
+    ulcer: String,
+    turnover: String,
+    best_year: Cell,
+    worst_year: Cell,
+}
+
 /// One entry or exit of the rule, newest first.
 struct DecisionRow {
     date: String,
@@ -266,7 +280,10 @@ struct QuantAsset {
     years: String,
     chart: String,
     rows: Vec<QuantRow>,
+    risk_rows: Vec<RiskRow>,
     notes: Vec<String>,
+    /// How the filter's completed stays in the market went, in one sentence.
+    stays: String,
     /// Where the filter stands at the last close, in one sentence.
     position: String,
     /// Recent price, average and the filter's entries and exits.
@@ -877,10 +894,47 @@ fn quant_asset(asset: &AssetResults) -> QuantAsset {
         years,
         chart: growth_chart(asset),
         rows,
+        risk_rows: asset.rules.iter().map(risk_row).collect(),
         notes,
+        stays: lab::describe_stays(asset).unwrap_or_default(),
         position: lab::describe_position(asset).unwrap_or_default(),
         decisions_chart: decisions_chart(asset),
         decisions: decision_rows(asset),
+    }
+}
+
+fn risk_row(result: &lab::RuleResult) -> RiskRow {
+    let s = &result.summary;
+    let na = || NOT_AVAILABLE.to_string();
+    let number = |v: f64| format_number(v, 2);
+    let (sharpe, interval) = s
+        .sharpe
+        .as_ref()
+        .map_or_else(|| (na(), na()), lab::format_sharpe);
+    let year = |y: Option<(i32, f64)>| match y {
+        Some((year, r)) => Cell {
+            text: format!("{} ({year})", format_signed_percent(r, 1)),
+            class: if r > 0.0 {
+                "pos"
+            } else if r < 0.0 {
+                "neg"
+            } else {
+                ""
+            },
+        },
+        None => Cell::plain(na()),
+    };
+    RiskRow {
+        rule: result.rule.label().to_string(),
+        sharpe,
+        interval,
+        psr: s.sharpe.map_or_else(na, |e| lab::format_probability(e.psr)),
+        sortino: s.sortino.map_or_else(na, number),
+        calmar: s.calmar.map_or_else(na, number),
+        ulcer: format_percent(s.ulcer, 1),
+        turnover: number(s.turnover_per_year),
+        best_year: year(s.best_year),
+        worst_year: year(s.worst_year),
     }
 }
 
@@ -1323,6 +1377,11 @@ mod tests {
             "bad prints are disclosed"
         );
         assert!(html.contains("As of the close of"), "current position");
+        assert!(html.contains("P(Sharpe &gt; 0)"), "L2 statistics");
+        assert!(
+            html.contains("completed stays in the market"),
+            "stays sentence"
+        );
         assert!(html.contains("Entered the market"), "decisions table");
         assert!(html.contains(r#"class="marker-up""#), "chart markers");
         assert!(html.contains(r#"href="../style.css""#));

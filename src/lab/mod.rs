@@ -83,6 +83,8 @@ pub struct AssetResults {
     pub average: Vec<Option<f64>>,
     /// Entries and exits of the filter; indices point into `dates`.
     pub switches: Vec<positions::Switch>,
+    /// How the filter's completed stays in the market went.
+    pub stays: Option<positions::Stays>,
 }
 
 /// Runs the L1 rules on one asset. All of them are evaluated from the same
@@ -120,8 +122,13 @@ pub fn compare_rules(asset: &LabAsset) -> Result<Option<AssetResults>, BacktestE
     let mut results = Vec::new();
     for (rule, targets, settings) in runs {
         let backtest = engine::run(&returns, &asset.cash, targets, settings)?;
-        if let Some(summary) = stats::summarize(&asset.dates, &backtest, start, asset.days_per_year)
-        {
+        if let Some(summary) = stats::summarize(
+            &asset.dates,
+            &backtest,
+            &asset.cash,
+            start,
+            asset.days_per_year,
+        ) {
             // Growth of 1 from the starting close: returns after day `start`.
             let mut equity = vec![1.0];
             equity.extend(engine::equity_curve(&backtest.returns[start + 1..]));
@@ -132,6 +139,7 @@ pub fn compare_rules(asset: &LabAsset) -> Result<Option<AssetResults>, BacktestE
             });
         }
     }
+    let switches = positions::switches(&asset.dates[start..], &filter[start..]);
     Ok(Some(AssetResults {
         id: asset.id.clone(),
         name: asset.name.clone(),
@@ -142,7 +150,8 @@ pub fn compare_rules(asset: &LabAsset) -> Result<Option<AssetResults>, BacktestE
         spikes: asset.spikes.clone(),
         closes: asset.closes[start..].to_vec(),
         average: average[start..].to_vec(),
-        switches: positions::switches(&asset.dates[start..], &filter[start..]),
+        stays: positions::stays(&asset.closes[start..], &switches),
+        switches,
     }))
 }
 
@@ -185,6 +194,96 @@ pub fn describe_position(asset: &AssetResults) -> Option<String> {
         None => format!("the {rule} has stayed out of the market for the whole period."),
     };
     Some(format!("As of the close of {as_of}, {state}{distance}"))
+}
+
+/// One sentence on how the filter's completed stays in the market went.
+pub fn describe_stays(asset: &AssetResults) -> Option<String> {
+    let s = asset.stays?;
+    Some(format!(
+        "Of its {} completed stays in the market, {} ended with a higher price; on average they lasted {} sessions and the price changed {} (before costs).",
+        s.completed,
+        format_percent(s.with_gain as f64 / s.completed as f64, 0),
+        crate::format::format_number(s.average_sessions, 0),
+        format_signed_percent(s.average_change, 1)
+    ))
+}
+
+/// A probability as a whole percentage, never claiming certainty: "> 99%"
+/// and "< 1%" at the ends, since an estimate from a sample is never sure.
+pub fn format_probability(p: f64) -> String {
+    if p > 0.99 {
+        String::from("> 99%")
+    } else if p < 0.01 {
+        String::from("< 1%")
+    } else {
+        format_percent(p, 0)
+    }
+}
+
+/// Sharpe ratio with its 95% interval, e.g. "0.62 (0.30 to 0.94)".
+pub fn format_sharpe(estimate: &stats::SharpeEstimate) -> (String, String) {
+    let n = |v: f64| crate::format::format_number(v, 2);
+    (
+        n(estimate.annualized),
+        format!("{} to {}", n(estimate.low), n(estimate.high)),
+    )
+}
+
+/// Terminal table of the L2 statistics: risk-adjusted returns and how
+/// certain they are.
+pub fn risk_table(assets: &[AssetResults]) -> String {
+    let headers = [
+        "Asset",
+        "Rule",
+        "Sharpe",
+        "95% interval",
+        "P(Sharpe>0)",
+        "Sortino",
+        "Calmar",
+        "Ulcer",
+        "Turnover/yr",
+        "Best year",
+        "Worst year",
+    ];
+    let mut align = [Align::Right; 11];
+    align[0] = Align::Left;
+    align[1] = Align::Left;
+    let na = || NOT_AVAILABLE.to_string();
+    let number = |v: f64| crate::format::format_number(v, 2);
+    let year = |y: Option<(i32, f64)>| {
+        y.map_or_else(na, |(year, r)| {
+            format!("{} {year}", format_signed_percent(r, 1))
+        })
+    };
+
+    let mut rows = Vec::new();
+    for asset in assets {
+        for (i, result) in asset.rules.iter().enumerate() {
+            let s = &result.summary;
+            let (sharpe, interval) = s
+                .sharpe
+                .as_ref()
+                .map_or_else(|| (na(), na()), format_sharpe);
+            rows.push(vec![
+                if i == 0 {
+                    asset.name.clone()
+                } else {
+                    String::new()
+                },
+                result.rule.label().to_string(),
+                sharpe,
+                interval,
+                s.sharpe.map_or_else(na, |e| format_probability(e.psr)),
+                s.sortino.map_or_else(na, number),
+                s.calmar.map_or_else(na, number),
+                format_percent(s.ulcer, 1),
+                number(s.turnover_per_year),
+                year(s.best_year),
+                year(s.worst_year),
+            ]);
+        }
+    }
+    render_table(&headers, &rows, &align)
 }
 
 /// Terminal table: one block of rows per asset.
@@ -311,6 +410,11 @@ mod tests {
         assert!(sentence.starts_with("As of the close of"));
         assert_eq!(crate::summary::find_forbidden(&sentence), None);
 
+        assert!(results.stays.is_some());
+        let stays = describe_stays(&results).unwrap();
+        assert_eq!(crate::summary::find_forbidden(&stays), None);
+        assert!(risk_table(std::slice::from_ref(&results)).contains("P(Sharpe>0)"));
+
         let table = results_table(&[results]);
         assert!(table.contains("Always invested") && table.contains("SMP"));
     }
@@ -336,6 +440,7 @@ mod tests {
             closes: vec![100.0, 104.0, 105.0],
             average: vec![Some(100.0), Some(100.0), Some(100.0)],
             switches: vec![switch(0, positions::Change::Entered, 1.0)],
+            stays: None,
         };
         assert_eq!(
             describe_position(&asset).unwrap(),
@@ -353,6 +458,13 @@ mod tests {
                 .unwrap()
                 .contains("has stayed out of the market")
         );
+    }
+
+    #[test]
+    fn probabilities_never_claim_certainty() {
+        assert_eq!(format_probability(0.9999), "> 99%");
+        assert_eq!(format_probability(0.001), "< 1%");
+        assert_eq!(format_probability(0.5), "50%");
     }
 
     #[test]
