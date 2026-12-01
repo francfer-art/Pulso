@@ -18,6 +18,13 @@ mod charts;
 mod config;
 mod data;
 mod format;
+// The lab is wired into the CLI (`pulso lab`) at the end of phase L1; until
+// then only its tests use it.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "wired into the CLI at the end of phase L1")
+)]
+mod lab;
 mod metrics;
 mod regime;
 mod report;
