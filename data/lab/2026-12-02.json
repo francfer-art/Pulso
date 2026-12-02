@@ -177,8 +177,8 @@
       "overfitting": {
         "best": "50/200 crossover",
         "best_sharpe": 0.5989,
-        "luck_threshold": 0.3783,
-        "deflated_sharpe": 0.8705,
+        "luck_threshold": 0.3786,
+        "deflated_sharpe": 0.8702,
         "pbo": 0.6229,
         "walk_forward_sharpe": 0.5543
       }
@@ -192,8 +192,8 @@
           "standing": null,
           "weight": null,
           "since": null,
-          "cagr": 0.0723,
-          "sharpe": 0.3582,
+          "cagr": 0.0716,
+          "sharpe": 0.3553,
           "max_drawdown": -0.5215,
           "ahead": null,
           "beats_random": null
@@ -203,32 +203,32 @@
           "standing": "in",
           "weight": 1.0,
           "since": "2023-11-03",
-          "cagr": 0.0444,
-          "sharpe": 0.284,
+          "cagr": 0.0437,
+          "sharpe": 0.2792,
           "max_drawdown": -0.4222,
-          "ahead": 0.2355,
-          "beats_random": 0.633
+          "ahead": 0.242,
+          "beats_random": 0.624
         },
         {
           "name": "50-day filter",
           "standing": "in",
           "weight": 1.0,
           "since": "2026-11-27",
-          "cagr": 0.0045,
-          "sharpe": -0.0015,
+          "cagr": 0.0039,
+          "sharpe": -0.0063,
           "max_drawdown": -0.5849,
-          "ahead": 0.027,
-          "beats_random": 0.105
+          "ahead": 0.0295,
+          "beats_random": 0.104
         },
         {
           "name": "20/50 crossover",
           "standing": "in",
           "weight": 1.0,
           "since": "2026-11-17",
-          "cagr": -0.0047,
-          "sharpe": -0.0591,
+          "cagr": -0.0054,
+          "sharpe": -0.0636,
           "max_drawdown": -0.6528,
-          "ahead": 0.0155,
+          "ahead": 0.018,
           "beats_random": 0.012
         },
         {
@@ -236,21 +236,21 @@
           "standing": "in",
           "weight": 1.0,
           "since": "2026-11-26",
-          "cagr": 0.0056,
-          "sharpe": 0.0057,
+          "cagr": 0.0049,
+          "sharpe": 0.001,
           "max_drawdown": -0.5322,
           "ahead": 0.036,
-          "beats_random": 0.222
+          "beats_random": 0.215
         },
         {
           "name": "15% volatility target",
           "standing": "in",
           "weight": 0.6531,
           "since": "2008-10-14",
-          "cagr": 0.0439,
-          "sharpe": 0.2631,
+          "cagr": 0.0435,
+          "sharpe": 0.2603,
           "max_drawdown": -0.4119,
-          "ahead": 0.08,
+          "ahead": 0.083,
           "beats_random": null
         },
         {
@@ -267,11 +267,11 @@
       ],
       "overfitting": {
         "best": "50/250 crossover",
-        "best_sharpe": 0.4651,
-        "luck_threshold": 0.3833,
-        "deflated_sharpe": 0.634,
-        "pbo": 0.165,
-        "walk_forward_sharpe": 0.3973
+        "best_sharpe": 0.4605,
+        "luck_threshold": 0.3813,
+        "deflated_sharpe": 0.63,
+        "pbo": 0.1659,
+        "walk_forward_sharpe": 0.3911
       }
     },
     {
@@ -283,8 +283,8 @@
           "standing": null,
           "weight": null,
           "since": null,
-          "cagr": 0.0723,
-          "sharpe": 0.3678,
+          "cagr": 0.0716,
+          "sharpe": 0.3648,
           "max_drawdown": -0.3849,
           "ahead": null,
           "beats_random": null
@@ -294,21 +294,21 @@
           "standing": "in",
           "weight": 1.0,
           "since": "2026-11-27",
-          "cagr": 0.0217,
-          "sharpe": 0.1203,
+          "cagr": 0.0211,
+          "sharpe": 0.1155,
           "max_drawdown": -0.3628,
           "ahead": 0.0665,
-          "beats_random": 0.132
+          "beats_random": 0.126
         },
         {
           "name": "50-day filter",
-          "standing": "entering",
-          "weight": 1.0,
-          "since": null,
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-11-17",
           "cagr": -0.0222,
-          "sharpe": -0.217,
+          "sharpe": -0.2171,
           "max_drawdown": -0.5773,
-          "ahead": 0.007,
+          "ahead": 0.008,
           "beats_random": 0.003
         },
         {
@@ -319,29 +319,29 @@
           "cagr": 0.0156,
           "sharpe": 0.0777,
           "max_drawdown": -0.4105,
-          "ahead": 0.0575,
-          "beats_random": 0.086
+          "ahead": 0.057,
+          "beats_random": 0.085
         },
         {
           "name": "21-day momentum",
-          "standing": "entering",
-          "weight": 1.0,
-          "since": null,
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-11-24",
           "cagr": -0.0032,
           "sharpe": -0.0749,
           "max_drawdown": -0.3669,
-          "ahead": 0.0115,
-          "beats_random": 0.075
+          "ahead": 0.012,
+          "beats_random": 0.076
         },
         {
           "name": "15% volatility target",
           "standing": "in",
           "weight": 0.6227,
           "since": "2008-10-10",
-          "cagr": 0.0483,
-          "sharpe": 0.2976,
+          "cagr": 0.0478,
+          "sharpe": 0.2949,
           "max_drawdown": -0.2559,
-          "ahead": 0.1005,
+          "ahead": 0.105,
           "beats_random": null
         },
         {
@@ -358,11 +358,11 @@
       ],
       "overfitting": {
         "best": "50/300 crossover",
-        "best_sharpe": 0.3038,
-        "luck_threshold": 0.3191,
-        "deflated_sharpe": 0.4743,
+        "best_sharpe": 0.2996,
+        "luck_threshold": 0.3169,
+        "deflated_sharpe": 0.4709,
         "pbo": 0.5888,
-        "walk_forward_sharpe": 0.0327
+        "walk_forward_sharpe": 0.0264
       }
     },
     {
@@ -451,8 +451,8 @@
         "best": "50/250 crossover",
         "best_sharpe": 0.4765,
         "luck_threshold": 0.2065,
-        "deflated_sharpe": 0.867,
-        "pbo": 0.8083,
+        "deflated_sharpe": 0.8671,
+        "pbo": 0.8078,
         "walk_forward_sharpe": -0.0021
       }
     },
@@ -905,9 +905,9 @@
       "overfitting": {
         "best": "20/100 crossover",
         "best_sharpe": 0.299,
-        "luck_threshold": 0.3351,
-        "deflated_sharpe": 0.4311,
-        "pbo": 0.1998,
+        "luck_threshold": 0.335,
+        "deflated_sharpe": 0.4312,
+        "pbo": 0.1999,
         "walk_forward_sharpe": 0.1763
       }
     },
@@ -920,8 +920,8 @@
           "standing": null,
           "weight": null,
           "since": null,
-          "cagr": 0.5923,
-          "sharpe": 1.0091,
+          "cagr": 0.5917,
+          "sharpe": 1.0085,
           "max_drawdown": -0.834,
           "ahead": null,
           "beats_random": null
@@ -934,7 +934,7 @@
           "cagr": 0.622,
           "sharpe": 1.1443,
           "max_drawdown": -0.6433,
-          "ahead": 0.568,
+          "ahead": 0.5715,
           "beats_random": 0.972
         },
         {
@@ -945,7 +945,7 @@
           "cagr": 0.7701,
           "sharpe": 1.3859,
           "max_drawdown": -0.6183,
-          "ahead": 0.81,
+          "ahead": 0.8105,
           "beats_random": 1.0
         },
         {
@@ -956,7 +956,7 @@
           "cagr": 0.5648,
           "sharpe": 1.1146,
           "max_drawdown": -0.7689,
-          "ahead": 0.424,
+          "ahead": 0.4255,
           "beats_random": 0.949
         },
         {
@@ -967,7 +967,7 @@
           "cagr": 0.6071,
           "sharpe": 1.1935,
           "max_drawdown": -0.6592,
-          "ahead": 0.5135,
+          "ahead": 0.5145,
           "beats_random": 0.995
         },
         {
@@ -975,8 +975,8 @@
           "standing": "in",
           "weight": 0.3643,
           "since": "2015-04-13",
-          "cagr": 0.2304,
-          "sharpe": 0.9948,
+          "cagr": 0.2302,
+          "sharpe": 0.9942,
           "max_drawdown": -0.4358,
           "ahead": 0.0365,
           "beats_random": null
@@ -996,7 +996,7 @@
       "overfitting": {
         "best": "40-day filter",
         "best_sharpe": 1.4125,
-        "luck_threshold": 0.2536,
+        "luck_threshold": 0.2538,
         "deflated_sharpe": 1.0,
         "pbo": 0.3354,
         "walk_forward_sharpe": 0.8662
@@ -1042,8 +1042,8 @@
     },
     {
       "name": "Cross-asset momentum (top 3)",
-      "cagr": 0.1112,
-      "sharpe": 0.6588,
+      "cagr": 0.1105,
+      "sharpe": 0.6552,
       "weights": [
         [
           "S&P 500",
@@ -1075,7 +1075,7 @@
     {
       "name": "Dual momentum",
       "cagr": 0.0552,
-      "sharpe": 0.3144,
+      "sharpe": 0.3145,
       "weights": [
         [
           "S&P 500",
