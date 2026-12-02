@@ -35,6 +35,7 @@ const FAVICON_SVG: &str = include_str!("../static/favicon.svg");
 /// Preview image for links shared on LinkedIn and others (they don't accept
 /// SVG). `include_bytes!` embeds a binary file, as `include_str!` does text.
 const OG_IMAGE_PNG: &[u8] = include_bytes!("../static/og-image.png");
+const OG_QUANT_PNG: &[u8] = include_bytes!("../static/og-quant.png");
 
 /// Public address of the site, used for canonical and Open Graph URLs.
 pub const DEFAULT_BASE_URL: &str = "https://francfer-art.github.io/Pulso/";
@@ -104,6 +105,9 @@ struct Common {
     source: String,
     updated: String,
     build_id: String,
+    /// Preview image for shared links, and its description.
+    og_image: &'static str,
+    og_alt: &'static str,
 }
 
 /// A formatted number plus a CSS class (`pos`, `neg` or none). The sign is
@@ -713,6 +717,7 @@ pub fn build_site(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError> {
     write(&out_dir.join("style.css"), STYLE_CSS)?;
     write(&out_dir.join("favicon.svg"), FAVICON_SVG)?;
     write(&out_dir.join("og-image.png"), OG_IMAGE_PNG)?;
+    write(&out_dir.join("og-quant.png"), OG_QUANT_PNG)?;
     write(&out_dir.join("robots.txt"), robots_txt(input.base_url))?;
     write(&out_dir.join("sitemap.xml"), sitemap_xml(input))?;
     Ok(())
@@ -775,6 +780,17 @@ fn common(input: &SiteInput, title: &str, description: &str, path: &str, root: &
         source: input.source.to_string(),
         updated: format_datetime(input.updated_at),
         build_id: input.build_id.to_string(),
+        // The strategy lab has its own preview image.
+        og_image: if path.starts_with("quant/") {
+            "og-quant.png"
+        } else {
+            "og-image.png"
+        },
+        og_alt: if path.starts_with("quant/") {
+            "Pulso · Quant analysis: honest backtests of simple rules, written in Rust"
+        } else {
+            "Pulso: a daily market thermometer"
+        },
     }
 }
 
@@ -2789,8 +2805,13 @@ mod tests {
         let dir = build("static");
         assert!(dir.join("style.css").exists());
         assert!(dir.join("favicon.svg").exists());
-        let png = fs::read(dir.join("og-image.png")).unwrap();
-        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n"); // PNG signature
+        for image in ["og-image.png", "og-quant.png"] {
+            let png = fs::read(dir.join(image)).unwrap();
+            assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n", "{image}"); // PNG signature
+        }
+        // The strategy lab's pages share their own preview image.
+        assert!(read(&dir, "quant/index.html").contains("Pulso/og-quant.png"));
+        assert!(read(&dir, "index.html").contains("Pulso/og-image.png"));
         let sitemap = read(&dir, "sitemap.xml");
         assert!(sitemap.contains("<loc>https://francfer-art.github.io/Pulso/assets/up.html</loc>"));
         assert!(

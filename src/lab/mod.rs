@@ -13,8 +13,11 @@ pub mod overfitting;
 pub mod portfolios;
 pub mod positions;
 pub mod random;
+pub mod record;
 pub mod regime_study;
 pub mod rules;
+#[cfg(test)]
+mod snapshot_test;
 pub mod stats;
 pub mod strategies;
 

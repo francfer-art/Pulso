@@ -55,6 +55,21 @@ pub fn write_snapshot(
     Ok(path)
 }
 
+/// Writes (or overwrites) the strategy lab's record of the day as
+/// `data/lab/YYYY-MM-DD.json`. It only depends on the data, so rebuilding
+/// the same day produces an identical file (no timings inside).
+pub fn write_lab_record(
+    data_dir: &Path,
+    record: &crate::lab::record::LabRecord,
+) -> io::Result<PathBuf> {
+    let json = serde_json::to_string_pretty(record).map_err(io::Error::other)?;
+    let dir = data_dir.join("lab");
+    fs::create_dir_all(&dir)?;
+    let path = dir.join(format!("{}.json", record.date));
+    fs::write(&path, json + "\n")?;
+    Ok(path)
+}
+
 /// The regime of the most recent snapshot strictly before `date`, if any.
 pub fn previous_regime(data_dir: &Path, date: NaiveDate) -> Option<(NaiveDate, Regime)> {
     let entries = fs::read_dir(snapshots_dir(data_dir)).ok()?;

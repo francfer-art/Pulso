@@ -120,6 +120,7 @@ Defined in `assets.toml` (editable): 33 assets in five home-page sections (Nov 3
   daily increments after a Yahoo backfill. To add it: implement `PriceSource`, read the key from an
   environment variable filled from a GitHub secret (never in the repo), and select the source in `main`.
 - `data/status.json` records the outcome of the last update per asset; the site flags failed assets as stale.
+- `data/lab/YYYY-MM-DD.json` is the strategy lab's record of the day (written by `build`, ~30 KB).
 - Also store a daily summary in `data/snapshots/YYYY-MM-DD.json` with the day's metrics, to be used in the future to show their evolution.
 
 ## Metrics
@@ -205,6 +206,7 @@ src/
                  # portfolios (trait Portfolio, Panel), config (strategies.toml), stats (L2 statistics),
                  # positions (entries/exits, standing), regime_study, overfitting (L4),
                  # random (SplitMix64), montecarlo (bootstrap, monkeys, threads), brief (L6 summary),
+                 # record (daily lab record), snapshot_test (whole-lab snapshot on synthetic data),
                  # mod (comparisons, texts, tables)
 strategies.toml  # the lab's catalogue of rules and portfolios (textbook parameters)
 templates/       # askama templates (.html)
@@ -316,7 +318,7 @@ is luck or overfitting", with the academic tools for it, written by hand over `&
   because they were picked today, knowing their past (survivorship bias); the site explains why.
 - **Default cost: 10 bps** per unit of turnover, configurable.
 - **Own PRNG** (SplitMix64) and **`std::thread`** by hand (decided Dec 2, 2026).
-- Still open (ask when the phase starts): daily vs weekly recomputation (L7).
+- **Daily recomputation** (decided Dec 2, 2026).
 
 **Lab data notes** (checked Dec 1, 2026)
 - Yahoo indices (`^GSPC`, `^IBEX`...) are price indices: their `adjclose` has no dividends. Proxies: S&P 500
@@ -376,8 +378,13 @@ is luck or overfitting", with the academic tools for it, written by hand over `&
       (engine, data table, every statistic, overfitting, Monte Carlo, regime study, limitations); a drawdown
       chart of every rule on each market page (`charts::drawdown_lines_chart`, bucket minima so no crash is
       lost); one sentence from the lab on the home page and a link from the main methodology page.
-- [ ] **L7 – Automation and polish**: run the lab in the workflow, measure computation time, lab snapshots,
-      snapshot tests on the synthetic market, OG image, devlog and closing post.
+- [x] **L7 – Automation and polish** (Dec 2, 2026): the lab is recomputed on every build, daily (author's
+      decision), with per-part timings in the log (`LabRun::timing_line`; ~3 s locally); a daily lab record
+      `data/lab/YYYY-MM-DD.json` (`lab::record`: standings, key statistics, overfitting, Monte Carlo,
+      portfolios, regime study; rounded to 4 decimals, no timings, so the same data gives the same file);
+      a snapshot test of the whole lab on a seeded synthetic market (`lab/snapshot_test.rs`,
+      `tests/fixtures/lab/expected_lab.txt`); its own Open Graph image (`static/og-quant.png`, used by every
+      `quant/` page); devlog and closing post.
 
 ## Development log for LinkedIn
 
@@ -399,19 +406,20 @@ go through all remaining phases without stopping; commits are made by the author
 - `build`: metrics → regime → summary (refuses to publish forbidden words) → correlations →
   `data/snapshots/<date>.json` → site in `public/` (home, methodology, one page per asset, quant analysis
   preview, 404, sitemap, robots, OG image). Prints returns/risk tables and the summary in the terminal.
-- Tests: 229, all offline. fmt/clippy clean.
+- Tests: 231, all offline. fmt/clippy clean.
 - Nov 30, 2026: 33 assets (stocks from the US, Europe and Asia, more commodities and crypto), home table
   grouped by section, currency shown next to prices, `core` flag for the global picture, split detection.
 - Phase 7 pending verification: first push must show green CI and a green "Deploy site"; then run the
   workflow by hand (Actions → Deploy site → Run workflow) to check the update + data commit path.
 - Cloudflare: documented in `docs/deploy.md`; needs a custom domain (author's decision), then the `SITE_URL`
   variable and optional `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ZONE_ID` secrets.
-- Strategy lab: **L1 to L6 complete** (Dec 2, 2026). `pulso lab` prints every market and portfolio (results,
+- Strategy lab: **complete: L1 to L7** (Dec 2, 2026). `pulso lab` prints every market and portfolio (results,
   risk-adjusted statistics, overfitting checks, Monte Carlo, regime study, portfolio weights, decisions of the
   last 30 days) in about 3.5 s, mostly the parallel Monte Carlo. Site (22 pages under `quant/`): overview
   (`index.html`: the lab in brief, where each rule stands, recent decisions, overfitting, Monte Carlo,
   portfolios, regime study, links), one page per market, per rule and per portfolio, and the lab's own
   `methodology.html`. Shared tables in `templates/quant_tables.html`. The benchmark is labelled "Always
-  invested", not "Buy & hold", because "buy" is a forbidden word on the site. Next: L7 (automation and polish);
-  ask the author about the open decision (daily vs weekly recomputation) first.
+  invested", not "Buy & hold", because "buy" is a forbidden word on the site. Recomputed
+  daily on every build; daily record in `data/lab/`; snapshot test on a synthetic market. Possible next
+  steps (only if the author asks): Monte Carlo for portfolios, charts of how the lab's records evolve.
 - Cloudflare + custom domain: postponed by the author.

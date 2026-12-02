@@ -203,6 +203,15 @@ fn run_build(config: &Config, cli: &Cli) -> anyhow::Result<()> {
         eprintln!("warning: strategy lab skipped: {err:#}");
         LabRun::default()
     });
+    if !lab.assets.is_empty() {
+        println!("{}", lab.timing_line());
+        if let Some(date) = as_of {
+            let record =
+                lab::record::record(date, &lab.assets, &lab.portfolios, lab.study.as_ref());
+            let path = snapshot::write_lab_record(&cli.data, &record)?;
+            println!("Wrote {}", path.display());
+        }
+    }
 
     let build = build_id();
     // `build` never touches the network: the provider name comes from the last update.
@@ -241,8 +250,34 @@ struct LabRun {
     portfolios: Vec<lab::PortfolioResults>,
     /// What followed each of the thermometer's regimes.
     study: Option<lab::regime_study::RegimeStudy>,
-    /// Threads and seconds the Monte Carlo simulations took.
-    simulation: (usize, f64),
+    /// How long each part took, for the logs (never saved: it changes on
+    /// every run and would make the daily data commit noisy).
+    timings: Timings,
+}
+
+/// Seconds spent in each part of the lab.
+#[derive(Default)]
+struct Timings {
+    backtests: f64,
+    montecarlo: f64,
+    threads: usize,
+    study: f64,
+}
+
+impl LabRun {
+    /// One line for the logs, e.g. in GitHub Actions.
+    fn timing_line(&self) -> String {
+        let t = &self.timings;
+        format!(
+            "Strategy lab: {} markets and {} portfolios. Backtests and overfitting checks {:.1} s, Monte Carlo {:.1} s on {} threads, regime study {:.1} s.",
+            self.assets.len(),
+            self.portfolios.len(),
+            t.backtests,
+            t.montecarlo,
+            t.threads,
+            t.study
+        )
+    }
 }
 
 /// The lab market whose next-month returns are measured after each regime.
@@ -283,6 +318,7 @@ fn lab_results(config: &Config, cli: &Cli) -> anyhow::Result<LabRun> {
         });
     }
 
+    let clock = std::time::Instant::now();
     let strategies: Vec<Box<dyn lab::strategies::Strategy>> =
         catalogue.strategies.iter().map(|s| s.build()).collect();
     let mut run = LabRun::default();
@@ -292,14 +328,7 @@ fn lab_results(config: &Config, cli: &Cli) -> anyhow::Result<LabRun> {
             run.assets.push(result);
         }
     }
-    let clock = std::time::Instant::now();
-    let threads = lab::montecarlo::simulate_all(
-        &markets,
-        &mut run.assets,
-        lab::montecarlo::SCENARIOS,
-        lab::montecarlo::MONKEYS,
-    );
-    run.simulation = (threads, clock.elapsed().as_secs_f64());
+    run.timings.backtests = clock.elapsed().as_secs_f64();
     for spec in &catalogue.portfolios {
         let rule = spec.build();
         // The markets in the rule's order; skip the rule if one is missing.
@@ -321,6 +350,17 @@ fn lab_results(config: &Config, cli: &Cli) -> anyhow::Result<LabRun> {
             run.portfolios.push(result);
         }
     }
+    run.timings.backtests = clock.elapsed().as_secs_f64();
+
+    let clock = std::time::Instant::now();
+    run.timings.threads = lab::montecarlo::simulate_all(
+        &markets,
+        &mut run.assets,
+        lab::montecarlo::SCENARIOS,
+        lab::montecarlo::MONKEYS,
+    );
+    run.timings.montecarlo = clock.elapsed().as_secs_f64();
+    let clock = std::time::Instant::now();
 
     // The regime study: the thermometer's core markets (raw closes, as on
     // the home page), on the calendar of the S&P 500 total-return series.
@@ -348,6 +388,7 @@ fn lab_results(config: &Config, cli: &Cli) -> anyhow::Result<LabRun> {
         let regimes = lab::regime_study::regime_history(&series, &market.dates);
         run.study = lab::regime_study::study(&market.name, &market.dates, &market.closes, &regimes);
     }
+    run.timings.study = clock.elapsed().as_secs_f64();
     Ok(run)
 }
 
@@ -392,12 +433,10 @@ fn run_lab(config: &Config, cli: &Cli) -> anyhow::Result<()> {
     );
     print!("{}", lab::overfitting_table(results));
     println!(
-        "\nMonte Carlo: {} resampled histories (blocks of {} sessions on average) and {} random rules per rule and market, on {} threads in {:.1} s:\n",
+        "\nMonte Carlo: {} resampled histories (blocks of {} sessions on average) and {} random rules per rule and market:\n",
         format::format_number(lab::montecarlo::SCENARIOS as f64, 0),
         lab::montecarlo::MEAN_BLOCK,
         format::format_number(lab::montecarlo::MONKEYS as f64, 0),
-        run.simulation.0,
-        run.simulation.1
     );
     print!("{}", lab::montecarlo_table(results));
     if let Some(study) = &run.study {
@@ -433,6 +472,7 @@ fn run_lab(config: &Config, cli: &Cli) -> anyhow::Result<()> {
             d.change.label()
         );
     }
+    println!("\n{}", run.timing_line());
     Ok(())
 }
 

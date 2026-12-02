@@ -43,7 +43,8 @@ cargo run -- build    # generate public/ from the data in the repository (no net
 open public/index.html
 ```
 
-`cargo run -- update` downloads the latest prices and `cargo run -- run` does both.
+`cargo run -- update` downloads the latest prices and `cargo run -- run` does both. `cargo run --release -- lab`
+prints the strategy lab's results in the terminal.
 
 ## Disclaimer
 

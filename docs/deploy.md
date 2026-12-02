@@ -12,6 +12,10 @@ sits in front for a custom domain, caching and protection.
 | `deploy.yml` | every push to `main` | `pulso build` from the committed data (no network), deploy |
 
 - Only `public/` is uploaded to Pages, so nothing else in the repository is reachable from the site.
+- Every build also recomputes the strategy lab (backtests, overfitting checks, Monte Carlo on all CPU
+  cores). The log prints how long each part took, e.g. "Strategy lab: 11 markets and 4 portfolios.
+  Backtests and overfitting checks 0.6 s, Monte Carlo 2.2 s on 8 threads, regime study 0.1 s."
+- The daily data commit includes `data/lab/YYYY-MM-DD.json`, the lab's record of the day (~30 KB).
 - The data commit is made with the workflow's own token, which never triggers another workflow run, so
   there are no loops.
 - GitHub's `schedule` event is best effort: in this repository it was dropped most nights and once ran

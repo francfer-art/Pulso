@@ -1,0 +1,82 @@
+Asset        Data       Since         Rule                    CAGR  Cost drag  Volatility  Max drawdown  In market  Trades
+-----------  ---------  ------------  ---------------------  -----  ---------  ----------  ------------  ---------  ------
+ALPHA        ALPHA      Oct 8, 2010   Always invested        -8.1%                  25.6%        -69.1%       100%       1
+                                      200-day filter         +1.4%      -0.8%       17.5%        -25.2%        41%      42
+                                      50-day filter          -3.0%      -2.4%       17.2%        -32.9%        41%     133
+                                      20/50 crossover        -5.4%      -0.6%       16.8%        -36.4%        42%      34
+                                      21-day momentum        -3.4%      -3.0%       17.5%        -35.3%        45%     163
+                                      15% volatility target  -7.8%      -0.1%       14.9%        -49.8%        71%      61
+                                      Cash (T-bills)         +2.1%                   0.0%          0.0%         0%       0
+BETA         BETA       Oct 8, 2010   Always invested        -1.6%                  25.0%        -57.3%       100%       1
+                                      200-day filter         -5.7%      -1.4%       15.5%        -51.4%        49%      77
+                                      50-day filter          +6.6%      -2.5%       16.6%        -32.6%        50%     122
+                                      20/50 crossover        +9.0%      -0.6%       17.1%        -25.7%        51%      28
+                                      21-day momentum        +7.4%      -2.4%       16.9%        -28.7%        52%     120
+                                      15% volatility target  +3.1%      -0.1%       14.2%        -34.0%        70%      43
+                                      Cash (T-bills)         +2.1%                   0.0%          0.0%         0%       0
+GAMMA        GAMMA      Oct 8, 2010   Always invested        +7.9%                  24.8%        -39.1%       100%       1
+                                      200-day filter         +2.2%      -1.0%       20.1%        -37.3%        61%      52
+                                      50-day filter          -3.8%      -2.0%       18.8%        -37.4%        53%     111
+                                      20/50 crossover        -8.4%      -0.6%       18.5%        -44.3%        53%      34
+                                      21-day momentum        -1.4%      -2.4%       19.0%        -34.4%        53%     127
+                                      15% volatility target  +6.0%      -0.2%       15.0%        -20.8%        71%      56
+                                      Cash (T-bills)         +2.1%                   0.0%          0.0%         0%       0
+Risk parity  portfolio  Mar 29, 2010  Equal weight, monthly  +1.1%                  14.7%        -38.6%       100%      71
+                                      Risk parity            +0.9%      -0.1%       14.7%        -39.8%       100%      72
+                                      Cash (T-bills)         +2.0%                   0.1%          0.0%         0%       0
+
+Asset        Rule                   Sharpe   95% interval  P(Sharpe>0)  Sortino  Calmar  Ulcer  Turnover/yr    Best year   Worst year
+-----------  ---------------------  ------  -------------  -----------  -------  ------  -----  -----------  -----------  -----------
+ALPHA        Always invested         -0.27  -1.10 to 0.57          26%    -0.38   -0.12  44.2%         0.19  +76.0% 2013  -44.4% 2011
+             200-day filter           0.05  -0.78 to 0.88          55%     0.07    0.05  10.0%         7.83  +48.1% 2013  -18.5% 2015
+             50-day filter           -0.20  -1.03 to 0.63          32%    -0.28   -0.09  16.7%        24.78  +67.6% 2013  -22.4% 2015
+             20/50 crossover         -0.35  -1.19 to 0.48          20%    -0.49   -0.15  21.5%         6.34  +40.7% 2013  -19.6% 2012
+             21-day momentum         -0.22  -1.06 to 0.61          30%    -0.32   -0.10  17.5%        30.38  +45.1% 2013  -21.6% 2012
+             15% volatility target   -0.58  -1.42 to 0.25           9%    -0.81   -0.16  33.7%         1.52  +27.6% 2013  -25.7% 2012
+             Cash (T-bills)            n/a            n/a          n/a      n/a     n/a   0.0%         0.00   +2.1% 2015   +2.1% 2011
+BETA         Always invested         -0.02  -0.85 to 0.81          48%    -0.02   -0.03  34.7%         0.19  +49.0% 2014  -28.1% 2013
+             200-day filter          -0.42  -1.25 to 0.41          16%    -0.59   -0.11  35.5%        14.35  +34.0% 2014  -33.2% 2015
+             50-day filter            0.33  -0.50 to 1.16          78%     0.50    0.20  15.9%        22.73  +41.0% 2014  -10.2% 2015
+             20/50 crossover          0.45  -0.38 to 1.28          86%     0.68    0.35  13.7%         5.22  +47.1% 2014  -14.1% 2013
+             21-day momentum          0.37  -0.46 to 1.20          81%     0.55    0.26  16.2%        22.36  +37.9% 2014   -5.6% 2012
+             15% volatility target    0.14  -0.69 to 0.97          63%     0.19    0.09  15.6%         1.17  +30.4% 2014   -9.9% 2012
+             Cash (T-bills)            n/a            n/a          n/a      n/a     n/a   0.0%         0.00   +2.1% 2015   +2.1% 2011
+GAMMA        Always invested          0.34  -0.49 to 1.17          79%     0.48    0.20  18.6%         0.19  +29.7% 2015   -5.8% 2011
+             200-day filter           0.10  -0.73 to 0.94          60%     0.14    0.06  21.7%         9.69  +26.8% 2015   -7.6% 2012
+             50-day filter           -0.21  -1.04 to 0.62          31%    -0.29   -0.10  23.8%        20.69   +7.1% 2014  -17.1% 2012
+             20/50 crossover         -0.47  -1.30 to 0.35          13%    -0.63   -0.19  33.2%         6.34   +5.7% 2014  -19.2% 2011
+             21-day momentum         -0.08  -0.91 to 0.75          42%    -0.11   -0.04  21.6%        23.67  +16.4% 2014  -14.1% 2015
+             15% volatility target    0.31  -0.52 to 1.15          77%     0.45    0.29   9.2%         1.62  +11.0% 2015   +0.3% 2012
+             Cash (T-bills)            n/a            n/a          n/a      n/a     n/a   0.0%         0.00   +2.1% 2015   +2.1% 2011
+Risk parity  Equal weight, monthly    0.01  -0.78 to 0.81          51%     0.02    0.03  21.2%         0.49  +23.4% 2014  -18.3% 2011
+             Risk parity              0.00  -0.79 to 0.80          50%     0.00    0.02  22.5%         0.92  +23.6% 2014  -19.3% 2011
+             Cash (T-bills)            n/a            n/a          n/a      n/a     n/a   0.0%         0.00   +2.1% 2012   +2.0% 2011
+
+Market  Best in hindsight  Sharpe  Luck  Deflated  PBO  Walk-forward  Always inv.  200-day
+------  -----------------  ------  ----  --------  ---  ------------  -----------  -------
+ALPHA   20/150 crossover     0.42  0.54       40%  51%           n/a         1.47      n/a
+BETA    40-day filter        0.47  0.70       30%  11%         -0.02         3.05     2.56
+GAMMA   10-day filter        0.34  0.36       48%  80%         -3.63        -3.41      n/a
+
+Market  Rule                         CAGR 5-95%  Always inv. 5-95%      Max DD 5-95%  Beats (CAGR)  Beats random
+------  ---------------------  ----------------  -----------------  ----------------  ------------  ------------
+ALPHA   200-day filter          -7.7% to +13.0%    -25.6% to +8.8%  -50.9% to -20.1%           83%           80%
+        50-day filter           -13.5% to +7.6%    -25.4% to +4.9%  -62.9% to -24.6%           73%           75%
+        20/50 crossover         -16.4% to +7.0%    -23.8% to +5.4%  -70.3% to -22.5%           73%           30%
+        21-day momentum         -14.3% to +5.1%    -21.9% to +7.9%  -63.2% to -22.2%           68%           70%
+        15% volatility target   -18.6% to +0.7%    -25.1% to +7.6%  -68.6% to -27.9%           62%           n/a
+BETA    200-day filter          -14.9% to +6.6%   -17.8% to +15.6%  -63.3% to -25.3%           35%            8%
+        50-day filter           -5.0% to +20.8%   -16.5% to +19.7%  -52.4% to -15.7%           82%          100%
+        20/50 crossover         -1.1% to +21.5%   -18.1% to +20.2%  -40.3% to -16.1%           83%           95%
+        21-day momentum         -7.5% to +17.4%   -18.7% to +18.1%  -45.4% to -18.0%           82%           95%
+        15% volatility target   -7.8% to +14.7%   -20.5% to +23.3%  -49.1% to -16.8%           77%           n/a
+GAMMA   200-day filter         -11.9% to +21.0%    -7.0% to +29.1%  -60.0% to -19.6%           13%           22%
+        50-day filter           -13.4% to +6.6%    -6.0% to +22.8%  -64.6% to -26.3%            5%            5%
+        20/50 crossover         -17.2% to +3.7%    -6.5% to +24.2%  -69.6% to -30.4%            0%            2%
+        21-day momentum         -12.3% to +9.8%    -8.0% to +26.9%  -58.7% to -22.9%           15%           32%
+        15% volatility target   -2.8% to +18.7%    -5.9% to +27.5%  -37.4% to -14.7%           32%           n/a
+
+On 1 of 3 markets, always invested had the highest yearly return (CAGR) of all 7 rules, after trading costs.
+The rule that most often had a higher Sharpe ratio than always invested was the 21-day momentum, on 2 of 3 markets; its worst fall was smaller on 3 of them.
+Picking the best of 67 rule variants every January, using only the past, ended with a lower Sharpe ratio than always invested on 2 of 2 markets.
+In 60 alternative histories per rule, built from blocks of real days, every rule trailed always invested in most of them on 1 of 3 markets.

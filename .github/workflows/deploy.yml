@@ -1,7 +1,8 @@
 # Builds the site with Rust and deploys public/ to GitHub Pages.
 #
 # - Every weekday after the US close (and when run by hand), it downloads the
-#   new prices (`pulso run`), commits data/ if it changed, and deploys.
+#   new prices (`pulso run`), recomputes the strategy lab (a few seconds,
+#   printed in the log), commits data/ if it changed, and deploys.
 # - On every push to main, it only rebuilds the site from the committed data
 #   (`pulso build`, no network) and deploys.
 #
