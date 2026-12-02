@@ -1,0 +1,72 @@
+# Strategy lab catalogue (see `pulso lab` and the Quant analysis pages).
+#
+# [[strategy]] blocks are single-market rules: each one runs on every market of
+# the lab (the assets with a `lab_ticker` in assets.toml), next to two benchmarks:
+# always invested and cash. `kind` chooses the rule; the other keys are its
+# parameters (sessions are trading days):
+#
+#   moving_average_filter     window                  in while close > average
+#   moving_average_crossover  fast, slow              in while fast average > slow
+#   momentum                  lookback                in while close > close `lookback` ago
+#   volatility_target         target, window,         weight = target / recent volatility
+#                             max_weight (1.0), band (0.10)
+#
+# [[portfolio]] blocks split money among several markets (ids from assets.toml),
+# rebalancing on the first close of each month, next to an equal-weight benchmark
+# of the same markets and cash:
+#
+#   fixed_weights             name, assets, weights   e.g. 60/40
+#   risk_parity               assets, window          weights ∝ 1 / volatility
+#   cross_sectional_momentum  assets, lookback,       the `top` markets with the best
+#                             skip, top               return from `lookback` to `skip` ago
+#   dual_momentum             risky, safe, lookback   best risky market if it beat T-bills,
+#                                                     otherwise the safe one
+#
+# Changing a parameter after looking at the results is how backtests get overfitted:
+# these are the textbook values, chosen before running anything.
+
+[[strategy]]
+kind = "moving_average_filter"
+window = 200
+
+[[strategy]]
+kind = "moving_average_filter"
+window = 50
+
+[[strategy]]
+kind = "moving_average_crossover"
+fast = 20
+slow = 50
+
+[[strategy]]
+kind = "momentum"
+lookback = 21
+
+[[strategy]]
+kind = "volatility_target"
+target = 0.15
+window = 20
+
+[[portfolio]]
+kind = "fixed_weights"
+name = "60/40"
+assets = ["sp500", "ust_long"]
+weights = [0.6, 0.4]
+
+[[portfolio]]
+kind = "risk_parity"
+assets = ["sp500", "ust_long", "gold"]
+window = 60
+
+[[portfolio]]
+kind = "cross_sectional_momentum"
+assets = ["sp500", "eurostoxx50", "nikkei225", "gold", "silver", "ust_long"]
+lookback = 252
+skip = 21
+top = 3
+
+[[portfolio]]
+kind = "dual_momentum"
+risky = ["sp500", "eurostoxx50"]
+safe = "ust_long"
+lookback = 252

@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use askama::Template;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 
 use crate::analysis::{
     AnalyzedAsset, AssetMetrics, MIN_PERCENTILE_HISTORY, PERCENTILE_YEARS, SLOPE_LOOKBACK,
@@ -23,7 +23,7 @@ use crate::format::{
     NOT_AVAILABLE, format_date, format_datetime, format_number, format_percent, format_price,
     format_signed_percent,
 };
-use crate::lab::{self, AssetResults, Rule};
+use crate::lab::{self, AssetResults, PortfolioResults};
 use crate::metrics::{self, UNUSUAL_SIGMAS};
 use crate::regime::{
     BREADTH_THRESHOLDS, MIN_SIGNALS, PERCENTILE_THRESHOLDS, REGIME_THRESHOLDS, Regime,
@@ -55,6 +55,10 @@ pub struct SiteInput<'a> {
     pub base_url: &'a str,
     /// Strategy lab results, one entry per lab asset (may be empty).
     pub lab: &'a [AssetResults],
+    /// Multi-market rules of the lab (may be empty).
+    pub portfolios: &'a [PortfolioResults],
+    /// What followed each regime of the thermometer, if it could be computed.
+    pub regime_study: Option<&'a lab::regime_study::RegimeStudy>,
 }
 
 /// Everything that can go wrong while writing the site.
@@ -237,6 +241,8 @@ struct AssetPage {
 struct QuantRow {
     rule: String,
     cagr: Cell,
+    /// CAGR lost to trading costs, e.g. "-0.7%" (empty for benchmarks).
+    cost_drag: String,
     volatility: String,
     max_drawdown: Cell,
     exposure: String,
@@ -258,45 +264,168 @@ struct RiskRow {
     worst_year: Cell,
 }
 
-/// One entry or exit of the rule, newest first.
+/// One entry or exit of a rule, newest first.
 struct DecisionRow {
     date: String,
     decision: String,
     /// "▲" or "▼", matching the chart markers.
     symbol: &'static str,
     close: String,
-    average: String,
     /// For exits: price change while the rule was in the market.
     change: Cell,
 }
 
-/// One market on the quant analysis page.
-struct QuantAsset {
-    id: String,
+/// A line in a chart legend: CSS class of the swatch and its label.
+struct LegendItem {
+    class: String,
+    label: String,
+}
+
+/// One rule's entries and exits on a market page.
+struct RuleActivity {
+    /// The weight moves continuously: a weight chart instead of ▲/▼.
+    continuous: bool,
+    name: String,
+    anchor: String,
+    description: String,
+    position: String,
+    stays: String,
+    chart: String,
+    legend: Vec<LegendItem>,
+    decisions: Vec<DecisionRow>,
+}
+
+/// One market's page in the quant analysis section.
+#[derive(Template)]
+#[template(path = "quant_asset.html")]
+struct QuantAssetPage {
+    common: Common,
     name: String,
     ticker: String,
     since: String,
     until: String,
     years: String,
     chart: String,
+    legend: Vec<LegendItem>,
     rows: Vec<QuantRow>,
     risk_rows: Vec<RiskRow>,
     notes: Vec<String>,
-    /// How the filter's completed stays in the market went, in one sentence.
-    stays: String,
-    /// Where the filter stands at the last close, in one sentence.
-    position: String,
-    /// Recent price, average and the filter's entries and exits.
-    decisions_chart: String,
-    decisions: Vec<DecisionRow>,
+    activities: Vec<RuleActivity>,
+}
+
+/// One market's weight in a portfolio.
+struct WeightRow {
+    market: String,
+    weight: String,
+}
+
+/// A multi-market rule's page.
+#[derive(Template)]
+#[template(path = "quant_portfolio.html")]
+struct QuantPortfolioPage {
+    common: Common,
+    name: String,
+    description: String,
+    since: String,
+    until: String,
+    years: String,
+    chart: String,
+    legend: Vec<LegendItem>,
+    rows: Vec<QuantRow>,
+    risk_rows: Vec<RiskRow>,
+    weights: Vec<WeightRow>,
+    /// When the last rebalancing was decided, as a sentence.
+    rebalanced: String,
+}
+
+/// One row of the regime study on the overview.
+struct StudyRow {
+    regime: String,
+    /// CSS class of the regime's color, e.g. "regime-calm" (empty for all days).
+    class: String,
+    days: String,
+    share: String,
+    mean: Cell,
+    interval: String,
+    positive: String,
+    volatility: String,
+}
+
+/// One portfolio on the overview.
+struct PortfolioRow {
+    name: String,
+    href: String,
+    since: String,
+    cagr: Cell,
+    sharpe: String,
+    interval: String,
+    max_drawdown: Cell,
+    /// The same statistics for equal weights of the same markets.
+    equal_cagr: Cell,
+    equal_sharpe: String,
+    weights: String,
+}
+
+/// A rule of the catalogue, as listed on the overview.
+struct StrategyItem {
+    name: String,
+    description: String,
+}
+
+/// Where one rule stands on one market.
+struct StandingCell {
+    symbol: &'static str,
+    text: String,
+    class: &'static str,
+}
+
+/// One market's row in the "where each rule stands" table.
+struct StandingRow {
+    name: String,
+    href: String,
+    cells: Vec<StandingCell>,
+}
+
+/// One recent decision on the overview.
+struct RecentRow {
+    date: String,
+    market: String,
+    href: String,
+    rule: String,
+    symbol: &'static str,
+    decision: String,
+    class: &'static str,
+}
+
+/// A link to a market page, with its period.
+struct MarketLink {
+    name: String,
+    href: String,
+    ticker: String,
+    since: String,
+    years: String,
 }
 
 #[derive(Template)]
 #[template(path = "quant.html")]
 struct QuantPage {
     common: Common,
-    assets: Vec<QuantAsset>,
-    filter_window: usize,
+    as_of: String,
+    strategies: Vec<StrategyItem>,
+    rule_names: Vec<String>,
+    standings: Vec<StandingRow>,
+    /// The latest decisions, shown first.
+    recent: Vec<RecentRow>,
+    /// The rest of the period's decisions, in a collapsed list.
+    recent_more: Vec<RecentRow>,
+    recent_days: u64,
+    markets: Vec<MarketLink>,
+    portfolios: Vec<PortfolioRow>,
+    /// The regime study ("" fields when it could not be computed).
+    study_rows: Vec<StudyRow>,
+    study_market: String,
+    study_period: String,
+    study_horizon: usize,
     cost_bps: String,
     cost_percent: String,
 }
@@ -436,21 +565,7 @@ pub fn build_site(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError> {
     };
     write(&out_dir.join("methodology.html"), &methodology.render()?)?;
 
-    let cost = lab::engine::DEFAULT_COST_BPS;
-    let quant = QuantPage {
-        common: common(
-            input,
-            "Quant analysis · Pulso",
-            "Hypothetical backtests of simple, well-known rules on broad markets, with trading costs, dividends and no hindsight.",
-            "quant/index.html",
-            "../",
-        ),
-        assets: input.lab.iter().map(quant_asset).collect(),
-        filter_window: lab::FILTER_WINDOW,
-        cost_bps: format_number(cost, 0),
-        cost_percent: format_percent(cost / 10_000.0, 2),
-    };
-    write(&out_dir.join("quant").join("index.html"), &quant.render()?)?;
+    write_quant_pages(out_dir, input)?;
 
     let not_found = NotFoundPage {
         common: common(
@@ -487,6 +602,13 @@ fn sitemap_xml(input: &SiteInput) -> String {
             .assets
             .iter()
             .map(|a| format!("assets/{}.html", a.metrics.id)),
+    );
+    paths.extend(input.lab.iter().map(|a| format!("quant/{}.html", a.id)));
+    paths.extend(
+        input
+            .portfolios
+            .iter()
+            .map(|p| format!("quant/{}.html", p.id)),
     );
     let mut xml = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
@@ -844,17 +966,345 @@ fn asset_page(input: &SiteInput, item: &AnalyzedAsset) -> AssetPage {
     }
 }
 
-// --- Quant analysis page ---------------------------------------------------------
+// --- Quant analysis pages ---------------------------------------------------------
 
-fn quant_asset(asset: &AssetResults) -> QuantAsset {
-    let rows = asset
+/// Calendar days covered by the list of recent decisions on the overview.
+const RECENT_DECISION_DAYS: u64 = 30;
+/// Decisions shown before the "show all" list on the overview.
+const RECENT_SHOWN: usize = 12;
+/// Calendar days shown in each rule's chart of entries and exits.
+const DECISIONS_CHART_DAYS: u64 = 365;
+/// Rows in each rule's table of latest decisions.
+const DECISIONS_SHOWN: usize = 8;
+
+/// Writes the overview (`quant/index.html`) and one page per market.
+fn write_quant_pages(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError> {
+    let cost = lab::engine::DEFAULT_COST_BPS;
+    // The catalogue, in order, as run on the first market (all markets run
+    // the same rules).
+    let catalogue: Vec<&lab::RuleResult> = input
+        .lab
+        .first()
+        .map(|a| a.strategies().collect())
+        .unwrap_or_default();
+    let rule_names: Vec<String> = catalogue.iter().map(|r| r.name.clone()).collect();
+    let as_of = input
+        .lab
+        .iter()
+        .filter_map(|a| a.dates.last())
+        .max()
+        .map(|d| format_date(*d))
+        .unwrap_or_else(|| NOT_AVAILABLE.to_string());
+
+    let mut recent: Vec<RecentRow> = lab::recent_decisions(input.lab, RECENT_DECISION_DAYS)
+        .iter()
+        .map(|d| RecentRow {
+            date: format_date(d.date),
+            market: d.asset.name.clone(),
+            href: format!("{}.html#{}", d.asset.id, anchor(&d.rule.name)),
+            rule: d.rule.name.clone(),
+            symbol: change_symbol(d.change),
+            decision: d.change.label().to_string(),
+            class: change_class(d.change),
+        })
+        .collect();
+    // The newest ones in view, the rest in a collapsed list.
+    let recent_more = recent.split_off(recent.len().min(RECENT_SHOWN));
+
+    let study = input.regime_study;
+    let overview = QuantPage {
+        common: common(
+            input,
+            "Quant analysis · Pulso",
+            "Hypothetical backtests of simple, well-known rules on broad markets, with trading costs, dividends and no hindsight, and where each rule stands today.",
+            "quant/index.html",
+            "../",
+        ),
+        as_of,
+        strategies: catalogue
+            .iter()
+            .map(|r| StrategyItem {
+                name: r.name.clone(),
+                description: r.description.clone(),
+            })
+            .collect(),
+        standings: input
+            .lab
+            .iter()
+            .map(|asset| standing_row(asset, &rule_names))
+            .collect(),
+        rule_names,
+        recent,
+        recent_more,
+        recent_days: RECENT_DECISION_DAYS,
+        markets: input
+            .lab
+            .iter()
+            .map(|asset| MarketLink {
+                name: asset.name.clone(),
+                href: format!("{}.html", asset.id),
+                ticker: asset.ticker.clone(),
+                since: format_date(asset.from),
+                years: years_text(asset),
+            })
+            .collect(),
+        portfolios: input.portfolios.iter().map(portfolio_row).collect(),
+        study_rows: study
+            .map(|s| s.rows.iter().map(study_row).collect())
+            .unwrap_or_default(),
+        study_market: study.map(|s| s.market.clone()).unwrap_or_default(),
+        study_period: study
+            .map(|s| format!("{} to {}", format_date(s.from), format_date(s.to)))
+            .unwrap_or_default(),
+        study_horizon: lab::regime_study::HORIZON,
+        cost_bps: format_number(cost, 0),
+        cost_percent: format_percent(cost / 10_000.0, 2),
+    };
+    write(
+        &out_dir.join("quant").join("index.html"),
+        &overview.render()?,
+    )?;
+
+    for portfolio in input.portfolios {
+        let page = quant_portfolio_page(input, portfolio);
+        write(
+            &out_dir.join("quant").join(format!("{}.html", portfolio.id)),
+            &page.render()?,
+        )?;
+    }
+
+    for asset in input.lab {
+        let page = quant_asset_page(input, asset);
+        write(
+            &out_dir.join("quant").join(format!("{}.html", asset.id)),
+            &page.render()?,
+        )?;
+    }
+    Ok(())
+}
+
+fn study_row(row: &lab::regime_study::RegimeOutcome) -> StudyRow {
+    StudyRow {
+        regime: lab::study_row_label(row).to_string(),
+        class: row
+            .regime
+            .map(|r| format!("regime-{}", r.slug()))
+            .unwrap_or_default(),
+        days: format_number(row.days as f64, 0),
+        share: format_percent(row.share, 0),
+        mean: Cell::signed(Some(row.mean_return)),
+        interval: format!(
+            "{} to {}",
+            format_signed_percent(row.low, 1),
+            format_signed_percent(row.high, 1)
+        ),
+        positive: format_percent(row.positive, 0),
+        volatility: format_percent(row.next_volatility, 1),
+    }
+}
+
+/// One portfolio's row on the overview: the rule against equal weights.
+fn portfolio_row(p: &PortfolioResults) -> PortfolioRow {
+    let find = |kind| p.rules.iter().find(|r| r.kind == kind);
+    let sharpe = |r: Option<&lab::RuleResult>| {
+        r.and_then(|r| r.summary.sharpe.as_ref())
+            .map(lab::format_sharpe)
+            .unwrap_or_else(|| (NOT_AVAILABLE.to_string(), NOT_AVAILABLE.to_string()))
+    };
+    let rule = find(lab::RuleKind::Strategy);
+    let equal = find(lab::RuleKind::Benchmark);
+    let (rule_sharpe, interval) = sharpe(rule);
+    PortfolioRow {
+        name: p.name.clone(),
+        href: format!("{}.html", p.id),
+        since: format_date(p.from),
+        cagr: Cell::signed(rule.and_then(|r| r.summary.cagr)),
+        sharpe: rule_sharpe,
+        interval,
+        max_drawdown: Cell::signed(rule.map(|r| r.summary.max_drawdown)),
+        equal_cagr: Cell::signed(equal.and_then(|r| r.summary.cagr)),
+        equal_sharpe: sharpe(equal).0,
+        weights: lab::portfolios::describe_weights(&p.weights),
+    }
+}
+
+fn quant_portfolio_page(input: &SiteInput, p: &PortfolioResults) -> QuantPortfolioPage {
+    let classes = rule_classes(&p.rules);
+    QuantPortfolioPage {
+        common: common(
+            input,
+            &format!("{} · Quant analysis · Pulso", p.name),
+            &format!(
+                "{} Hypothetical backtest since {}.",
+                p.description,
+                format_date(p.from)
+            ),
+            &format!("quant/{}.html", p.id),
+            "../",
+        ),
+        name: p.name.clone(),
+        description: p.description.clone(),
+        since: format_date(p.from),
+        until: or_na(p.dates.last().map(|d| format_date(*d))),
+        years: p
+            .rules
+            .first()
+            .map(|r| format_number(r.summary.years, 1))
+            .unwrap_or_else(|| NOT_AVAILABLE.to_string()),
+        chart: growth_chart(&p.id, &p.name, p.from, &p.dates, &p.rules, &classes),
+        legend: legend_items(&p.rules, &classes),
+        rows: result_rows(&p.rules),
+        risk_rows: p.rules.iter().map(risk_row).collect(),
+        weights: p
+            .weights
+            .iter()
+            .map(|(market, w)| WeightRow {
+                market: market.clone(),
+                weight: format_percent(*w, 0),
+            })
+            .collect(),
+        rebalanced: match p.rebalanced {
+            Some(date) => format!(
+                "Decided at the close of {} and carried out at the next close; weights drift with prices until the next monthly rebalancing.",
+                format_date(date)
+            ),
+            None => String::from("No rebalancing yet."),
+        },
+    }
+}
+
+/// A URL fragment from a rule name: "20/50 crossover" → "rule-20-50-crossover".
+fn anchor(name: &str) -> String {
+    let slug: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    format!("rule-{}", slug.trim_matches('-'))
+}
+
+fn change_symbol(change: lab::positions::Change) -> &'static str {
+    match change {
+        lab::positions::Change::Entered => "▲",
+        lab::positions::Change::Left => "▼",
+    }
+}
+
+fn change_class(change: lab::positions::Change) -> &'static str {
+    match change {
+        lab::positions::Change::Entered => "pos",
+        lab::positions::Change::Left => "neg",
+    }
+}
+
+fn years_text(asset: &AssetResults) -> String {
+    asset
         .rules
+        .first()
+        .map(|r| format_number(r.summary.years, 1))
+        .unwrap_or_else(|| NOT_AVAILABLE.to_string())
+}
+
+/// One market's row of "where each rule stands", in catalogue order.
+fn standing_row(asset: &AssetResults, rule_names: &[String]) -> StandingRow {
+    use lab::positions::Standing;
+    let cells = rule_names
+        .iter()
+        .map(|name| {
+            let rule = asset.strategies().find(|r| &r.name == name);
+            let continuous = rule
+                .and_then(|r| r.activity.as_ref())
+                .is_some_and(|a| a.continuous);
+            match rule.and_then(|rule| lab::standing(asset, rule)) {
+                // A continuous rule: its size and when it last changed.
+                Some(Standing::In { since, weight }) if continuous => StandingCell {
+                    symbol: "▲",
+                    text: format!(
+                        "At {}, changed {}",
+                        format_percent(weight, 0),
+                        format_date(
+                            rule.and_then(|r| lab::last_weight_change(asset, r))
+                                .unwrap_or(since)
+                        )
+                    ),
+                    class: "pos",
+                },
+                Some(Standing::In { since, .. }) => StandingCell {
+                    symbol: "▲",
+                    text: format!("In since {}", format_date(since)),
+                    class: "pos",
+                },
+                Some(Standing::Out { since: Some(since) }) => StandingCell {
+                    symbol: "▼",
+                    text: format!("Out since {}", format_date(since)),
+                    class: "neg",
+                },
+                Some(Standing::Out { since: None }) => StandingCell {
+                    symbol: "▼",
+                    text: String::from("Out for the whole period"),
+                    class: "neg",
+                },
+                Some(Standing::Entering) => StandingCell {
+                    symbol: "▲",
+                    text: String::from("Entering at the next close"),
+                    class: "pos",
+                },
+                Some(Standing::Leaving) => StandingCell {
+                    symbol: "▼",
+                    text: String::from("Leaving at the next close"),
+                    class: "neg",
+                },
+                None => StandingCell {
+                    symbol: "",
+                    text: NOT_AVAILABLE.to_string(),
+                    class: "",
+                },
+            }
+        })
+        .collect();
+    StandingRow {
+        name: asset.name.clone(),
+        href: format!("{}.html", asset.id),
+        cells,
+    }
+}
+
+/// CSS classes (chart line, legend swatch) for each rule, in order: the
+/// benchmark, the strategies, cash.
+fn rule_classes(rules: &[lab::RuleResult]) -> Vec<(String, String)> {
+    let mut strategy = 0;
+    rules
+        .iter()
+        .map(|rule| match rule.kind {
+            lab::RuleKind::Benchmark => ("line-hold".to_string(), "l-hold".to_string()),
+            lab::RuleKind::Cash => ("line-cash".to_string(), "l-cash".to_string()),
+            lab::RuleKind::Strategy => {
+                strategy += 1;
+                let n = (strategy - 1) % 5 + 1;
+                (format!("line-s{n}"), format!("l-s{n}"))
+            }
+        })
+        .collect()
+}
+
+/// The first results table: return and risk of each rule.
+fn result_rows(rules: &[lab::RuleResult]) -> Vec<QuantRow> {
+    rules
         .iter()
         .map(|result| {
             let s = &result.summary;
             QuantRow {
-                rule: result.rule.label().to_string(),
+                rule: result.name.clone(),
                 cagr: Cell::signed(s.cagr),
+                cost_drag: result
+                    .cost_drag
+                    .map(|d| format_signed_percent(-d, 1))
+                    .unwrap_or_default(),
                 volatility: or_na(s.volatility.map(|v| format_percent(v, 1))),
                 max_drawdown: Cell::signed(Some(s.max_drawdown)),
                 exposure: format_percent(s.exposure, 0),
@@ -867,7 +1317,23 @@ fn quant_asset(asset: &AssetResults) -> QuantAsset {
                 ),
             }
         })
-        .collect();
+        .collect()
+}
+
+/// One legend entry per rule, with the swatch of its line.
+fn legend_items(rules: &[lab::RuleResult], classes: &[(String, String)]) -> Vec<LegendItem> {
+    rules
+        .iter()
+        .zip(classes)
+        .map(|(rule, (_, legend))| LegendItem {
+            class: legend.clone(),
+            label: rule.name.clone(),
+        })
+        .collect()
+}
+
+fn quant_asset_page(input: &SiteInput, asset: &AssetResults) -> QuantAssetPage {
+    let rows = result_rows(&asset.rules);
     let notes = asset
         .spikes
         .iter()
@@ -879,27 +1345,53 @@ fn quant_asset(asset: &AssetResults) -> QuantAsset {
             )
         })
         .collect();
-    let years = asset
-        .rules
-        .first()
-        .map(|r| format_number(r.summary.years, 1))
-        .unwrap_or_else(|| NOT_AVAILABLE.to_string());
+    let classes = rule_classes(&asset.rules);
+    let legend = legend_items(&asset.rules, &classes);
+    let activities = asset
+        .strategies()
+        .map(|rule| RuleActivity {
+            continuous: rule.activity.as_ref().is_some_and(|a| a.continuous),
+            name: rule.name.clone(),
+            anchor: anchor(&rule.name),
+            description: rule.description.clone(),
+            position: lab::describe_position(asset, rule).unwrap_or_default(),
+            stays: lab::describe_stays(rule).unwrap_or_default(),
+            chart: decisions_chart(asset, rule),
+            legend: decisions_legend(rule),
+            decisions: decision_rows(asset, rule),
+        })
+        .collect();
 
-    QuantAsset {
-        id: asset.id.clone(),
+    QuantAssetPage {
+        common: common(
+            input,
+            &format!("{} · Quant analysis · Pulso", asset.name),
+            &format!(
+                "{}: hypothetical backtests of simple rules since {}, their statistics, and their entries and exits.",
+                asset.name,
+                format_date(asset.from)
+            ),
+            &format!("quant/{}.html", asset.id),
+            "../",
+        ),
         name: asset.name.clone(),
         ticker: asset.ticker.clone(),
         since: format_date(asset.from),
         until: or_na(asset.dates.last().map(|d| format_date(*d))),
-        years,
-        chart: growth_chart(asset),
+        years: years_text(asset),
+        chart: growth_chart(
+            &asset.id,
+            &asset.name,
+            asset.from,
+            &asset.dates,
+            &asset.rules,
+            &classes,
+        ),
+        legend,
         rows,
         risk_rows: asset.rules.iter().map(risk_row).collect(),
         notes,
-        stays: lab::describe_stays(asset).unwrap_or_default(),
-        position: lab::describe_position(asset).unwrap_or_default(),
-        decisions_chart: decisions_chart(asset),
-        decisions: decision_rows(asset),
+        activities,
     }
 }
 
@@ -914,18 +1406,12 @@ fn risk_row(result: &lab::RuleResult) -> RiskRow {
     let year = |y: Option<(i32, f64)>| match y {
         Some((year, r)) => Cell {
             text: format!("{} ({year})", format_signed_percent(r, 1)),
-            class: if r > 0.0 {
-                "pos"
-            } else if r < 0.0 {
-                "neg"
-            } else {
-                ""
-            },
+            class: sign_class(r),
         },
         None => Cell::plain(na()),
     };
     RiskRow {
-        rule: result.rule.label().to_string(),
+        rule: result.name.clone(),
         sharpe,
         interval,
         psr: s.sharpe.map_or_else(na, |e| lab::format_probability(e.psr)),
@@ -938,16 +1424,32 @@ fn risk_row(result: &lab::RuleResult) -> RiskRow {
     }
 }
 
-/// Calendar days shown in the chart of recent decisions (about 2 years).
-const DECISIONS_CHART_DAYS: u64 = 730;
-/// Rows in the table of latest decisions.
-const DECISIONS_SHOWN: usize = 8;
-
-/// The latest entries and exits of the filter, newest first.
-fn decision_rows(asset: &AssetResults) -> Vec<DecisionRow> {
-    let switches = &asset.switches;
-    let price = |i: usize| or_na(asset.closes.get(i).map(|c| format_price(*c)));
-    let average = |i: usize| or_na(asset.average.get(i).copied().flatten().map(format_price));
+/// The latest entries and exits of a rule, newest first. For a continuous
+/// rule, its latest changes of weight.
+fn decision_rows(asset: &AssetResults, rule: &lab::RuleResult) -> Vec<DecisionRow> {
+    let Some(activity) = &rule.activity else {
+        return Vec::new();
+    };
+    if activity.continuous {
+        let w = &activity.weights;
+        return (1..w.len())
+            .rev()
+            .filter(|&i| w[i] != w[i - 1])
+            .take(DECISIONS_SHOWN)
+            .map(|i| DecisionRow {
+                date: format_date(asset.dates[i]),
+                decision: format!(
+                    "Weight from {} to {}",
+                    format_percent(w[i - 1], 0),
+                    format_percent(w[i], 0)
+                ),
+                symbol: if w[i] > w[i - 1] { "▲" } else { "▼" },
+                close: or_na(asset.closes.get(i).map(|c| format_price(*c))),
+                change: Cell::plain(String::new()),
+            })
+            .collect();
+    }
+    let switches = &activity.switches;
     switches
         .iter()
         .enumerate()
@@ -964,31 +1466,87 @@ fn decision_rows(asset: &AssetResults) -> Vec<DecisionRow> {
             DecisionRow {
                 date: format_date(switch.date),
                 decision: switch.change.label().to_string(),
-                symbol: match switch.change {
-                    lab::positions::Change::Entered => "▲",
-                    lab::positions::Change::Left => "▼",
-                },
-                close: price(switch.index),
-                average: average(switch.index),
+                symbol: change_symbol(switch.change),
+                close: or_na(asset.closes.get(switch.index).map(|c| format_price(*c))),
                 change,
             }
         })
         .collect()
 }
 
-/// Price and moving average over the last two years, with ▲ where the
-/// filter entered the market and ▼ where it left.
-fn decisions_chart(asset: &AssetResults) -> String {
-    let Some(last) = asset.dates.last() else {
+fn indicator_class(role: lab::strategies::LineRole) -> (&'static str, &'static str) {
+    match role {
+        lab::strategies::LineRole::Fast => ("line-ma-short", "l-ma-short"),
+        lab::strategies::LineRole::Slow => ("line-ma-long", "l-ma-long"),
+    }
+}
+
+fn decisions_legend(rule: &lab::RuleResult) -> Vec<LegendItem> {
+    if rule.activity.as_ref().is_some_and(|a| a.continuous) {
+        return vec![LegendItem {
+            class: "l-price".to_string(),
+            label: "Share of the portfolio in the market".to_string(),
+        }];
+    }
+    let mut items = vec![LegendItem {
+        class: "l-price".to_string(),
+        label: "Price (dividend-adjusted)".to_string(),
+    }];
+    if let Some(activity) = &rule.activity {
+        items.extend(activity.indicators.iter().map(|line| LegendItem {
+            class: indicator_class(line.role).1.to_string(),
+            label: line.label.clone(),
+        }));
+    }
+    items
+}
+
+/// The price and the lines a rule compares, over the last year, with ▲
+/// where it entered the market and ▼ where it left.
+fn decisions_chart(asset: &AssetResults, rule: &lab::RuleResult) -> String {
+    let (Some(activity), Some(last)) = (&rule.activity, asset.dates.last()) else {
         return String::new();
     };
     let cutoff = *last - chrono::Days::new(DECISIONS_CHART_DAYS);
     let start = asset.dates.partition_point(|d| *d < cutoff);
     let dates = &asset.dates[start..];
-    let price: Vec<Option<f64>> = asset.closes[start..].iter().map(|&c| Some(c)).collect();
-    let average = &asset.average[start..];
 
-    let markers: Vec<Marker> = asset
+    if activity.continuous {
+        // A weight that moves continuously: draw the weight itself.
+        let weights: Vec<Option<f64>> =
+            activity.weights[start..].iter().map(|&w| Some(w)).collect();
+        let latest = activity.weights.last().copied().unwrap_or(0.0);
+        return charts::line_chart(
+            &format!("weights-{}-{}", asset.id, anchor(&rule.name)),
+            dates,
+            &[Line {
+                values: &weights,
+                class: "line-price",
+            }],
+            &format!(
+                "{}, {}: share of the portfolio in the market, last year",
+                asset.name, rule.name
+            ),
+            &format!(
+                "Between 0 (all in cash) and 1 (fully invested); {} at the last close.",
+                format_percent(latest, 0)
+            ),
+        );
+    }
+    let price: Vec<Option<f64>> = asset.closes[start..].iter().map(|&c| Some(c)).collect();
+
+    let mut lines = vec![Line {
+        values: &price,
+        class: "line-price",
+    }];
+    for indicator in &activity.indicators {
+        lines.push(Line {
+            values: &indicator.values[start..],
+            class: indicator_class(indicator.role).0,
+        });
+    }
+
+    let markers: Vec<Marker> = activity
         .switches
         .iter()
         .filter(|s| s.index >= start)
@@ -1015,74 +1573,59 @@ fn decisions_chart(asset: &AssetResults) -> String {
         .filter(|m| m.shape == MarkerShape::Up)
         .count();
     charts::line_chart_with_markers(
-        &format!("decisions-{}", asset.id),
+        &format!("decisions-{}-{}", asset.id, anchor(&rule.name)),
         dates,
-        &[
-            Line {
-                values: &price,
-                class: "line-price",
-            },
-            Line {
-                values: average,
-                class: "line-ma-long",
-            },
-        ],
+        &lines,
         &markers,
         &format!(
-            "{}: dividend-adjusted price and its {}-session average, last two years",
-            asset.name,
-            lab::FILTER_WINDOW
+            "{}, {}: price and the lines the rule compares, last year",
+            asset.name, rule.name
         ),
         &format!(
             "The {} entered the market {entries} times and left it {} times in this period.",
-            Rule::Filter.label(),
+            rule.name,
             markers.len() - entries
         ),
     )
 }
 
-/// Growth of 1 for the rules drawn on the chart, on a logarithmic scale.
-fn growth_chart(asset: &AssetResults) -> String {
-    // The "no costs" variant is left out: it would sit right on top of the filter.
-    let drawn = [
-        (Rule::BuyAndHold, "line-hold"),
-        (Rule::Filter, "line-rule"),
-        (Rule::Cash, "line-cash"),
-    ];
-    let keep = charts::sample_indices(asset.dates.len(), MAX_CHART_POINTS);
-    let dates: Vec<_> = keep.iter().map(|&i| asset.dates[i]).collect();
-
-    let mut series: Vec<(Vec<Option<f64>>, &'static str)> = Vec::new();
-    let mut endings = Vec::new();
-    for (rule, class) in drawn {
-        let Some(result) = asset.rules.iter().find(|r| r.rule == rule) else {
-            continue;
-        };
-        let values = keep
-            .iter()
-            .map(|&i| result.equity.get(i).copied())
-            .collect();
-        series.push((values, class));
-        if let Some(last) = result.equity.last() {
-            endings.push(format!(
-                "{} {}×",
-                result.rule.label(),
-                format_number(*last, 2)
-            ));
-        }
-    }
+/// Growth of 1 for every rule, on a logarithmic scale.
+fn growth_chart(
+    id: &str,
+    name: &str,
+    from: NaiveDate,
+    all_dates: &[NaiveDate],
+    rules: &[lab::RuleResult],
+    classes: &[(String, String)],
+) -> String {
+    let keep = charts::sample_indices(all_dates.len(), MAX_CHART_POINTS);
+    let dates: Vec<_> = keep.iter().map(|&i| all_dates[i]).collect();
+    let series: Vec<Vec<Option<f64>>> = rules
+        .iter()
+        .map(|rule| keep.iter().map(|&i| rule.equity.get(i).copied()).collect())
+        .collect();
     let lines: Vec<Line> = series
         .iter()
-        .map(|(values, class)| Line { values, class })
+        .zip(classes)
+        .map(|(values, (class, _))| Line {
+            values,
+            class: class.as_str(),
+        })
+        .collect();
+    let endings: Vec<String> = rules
+        .iter()
+        .filter_map(|r| {
+            let last = r.equity.last()?;
+            Some(format!("{} {}×", r.name, format_number(*last, 2)))
+        })
         .collect();
     charts::log_line_chart(
-        &format!("growth-{}", asset.id),
+        &format!("growth-{id}"),
         &dates,
         &lines,
         &format!(
-            "{}: growth of 1 since {}, logarithmic scale",
-            asset.name,
-            format_date(asset.from)
+            "{name}: growth of 1 since {}, logarithmic scale",
+            format_date(from)
         ),
         &format!("Growth of 1 by the end: {}.", endings.join(", ")),
     )
@@ -1277,6 +1820,52 @@ mod tests {
         assert!(!sections[0].rows[1].date.contains('·'));
     }
 
+    /// A regime study with two regimes.
+    fn sample_study() -> lab::regime_study::RegimeStudy {
+        let start = NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
+        let dates: Vec<NaiveDate> = (0..120).map(|i| start + chrono::Days::new(i)).collect();
+        let closes: Vec<f64> = (0..120).map(|i| 100.0 + (i as f64 / 5.0).sin()).collect();
+        let regimes: Vec<_> = (0..120)
+            .map(|i| {
+                Some(if i % 40 < 20 {
+                    crate::regime::Regime::Calm
+                } else {
+                    crate::regime::Regime::Stressed
+                })
+            })
+            .collect();
+        lab::regime_study::study("S&P 500", &dates, &closes, &regimes).unwrap()
+    }
+
+    /// A risk-parity portfolio of two synthetic markets.
+    fn sample_portfolios() -> Vec<PortfolioResults> {
+        let start = NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
+        let days = 300;
+        let dates: Vec<NaiveDate> = (0..days).map(|i| start + chrono::Days::new(i)).collect();
+        let market = |id: &str, wiggle: f64| lab::LabAsset {
+            id: id.to_string(),
+            name: id.to_uppercase(),
+            ticker: id.to_uppercase(),
+            dates: dates.clone(),
+            closes: (0..days)
+                .map(|i| 100.0 + wiggle * (i as f64 / 7.0).sin() + i as f64 * 0.05)
+                .collect(),
+            cash: vec![0.0; days as usize],
+            days_per_year: 252,
+            spikes: Vec::new(),
+        };
+        let (a, b) = (market("aaa", 2.0), market("bbb", 6.0));
+        let rule = lab::portfolios::RiskParity {
+            assets: vec!["aaa".into(), "bbb".into()],
+            window: 60,
+        };
+        vec![
+            lab::compare_portfolio(&rule, &[&a, &b], &[dates[0]], &[3.0])
+                .unwrap()
+                .unwrap(),
+        ]
+    }
+
     /// Lab results for a synthetic market with one bad print.
     fn sample_lab() -> Vec<AssetResults> {
         let start = NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
@@ -1298,7 +1887,11 @@ mod tests {
                 change: -0.4,
             }],
         };
-        vec![lab::compare_rules(&asset).unwrap().unwrap()]
+        vec![
+            lab::compare(&asset, &lab::strategies::catalogue())
+                .unwrap()
+                .unwrap(),
+        ]
     }
 
     fn build(dir_name: &str) -> PathBuf {
@@ -1321,6 +1914,8 @@ mod tests {
             build_id: "abc1234",
             base_url: DEFAULT_BASE_URL,
             lab: &sample_lab(),
+            portfolios: &sample_portfolios(),
+            regime_study: Some(&sample_study()),
         };
         build_site(&dir, &input).unwrap();
         dir
@@ -1330,12 +1925,14 @@ mod tests {
         fs::read_to_string(dir.join(page)).unwrap()
     }
 
-    const PAGES: [&str; 5] = [
+    const PAGES: [&str; 7] = [
         "index.html",
         "methodology.html",
         "assets/up.html",
         "assets/vix.html",
         "quant/index.html",
+        "quant/mkt.html",
+        "quant/risk-parity.html",
     ];
 
     #[test]
@@ -1363,31 +1960,71 @@ mod tests {
     }
 
     #[test]
-    fn quant_page_shows_results_charts_and_notices() {
+    fn quant_overview_shows_standings_and_recent_decisions() {
         let dir = build("quant");
         let html = read(&dir, "quant/index.html");
         assert!(
             html.contains("Hypothetical backtests. Past results do not predict future results.")
         );
-        assert!(html.contains("Always invested") && html.contains("200-day filter"));
-        assert!(html.contains(r#"<svg viewBox"#), "growth chart");
-        assert!(html.contains("Market &lt;TR&gt;"), "names are escaped");
-        assert!(
-            html.contains("looks like a data error"),
-            "bad prints are disclosed"
-        );
-        assert!(html.contains("As of the close of"), "current position");
-        assert!(html.contains("P(Sharpe &gt; 0)"), "L2 statistics");
-        assert!(
-            html.contains("completed stays in the market"),
-            "stays sentence"
-        );
-        assert!(html.contains("Entered the market"), "decisions table");
-        assert!(html.contains(r#"class="marker-up""#), "chart markers");
+        // One column per rule of the catalogue, one row per market.
+        for name in [
+            "200-day filter",
+            "50-day filter",
+            "20/50 crossover",
+            "21-day momentum",
+        ] {
+            assert!(html.contains(name), "{name}");
+        }
+        // Askama escapes "<" in names as "&#60;".
+        assert!(html.contains(r#"<a href="mkt.html">Market &#60;TR&#62;</a>"#));
+        assert!(html.contains("In since") || html.contains("Out since"));
+        assert!(html.contains("Decisions of the last 30 days"));
+        assert!(html.contains("Portfolios of several markets"));
+        assert!(html.contains("Does the thermometer carry information?"));
+        assert!(html.contains("All days"));
+        assert!(html.contains(r#"<a href="risk-parity.html">Risk parity</a>"#));
         assert!(html.contains(r#"href="../style.css""#));
-        // Descriptive only: none of the forbidden expressions.
         assert_eq!(crate::summary::find_forbidden(&html), None);
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn quant_market_page_shows_every_rule() {
+        let dir = build("quant-market");
+        let html = read(&dir, "quant/mkt.html");
+        assert!(html.contains(r#"<a href="index.html">Quant analysis</a>"#));
+        assert!(html.contains("Always invested") && html.contains("Cash (T-bills)"));
+        assert!(html.contains("Cost drag") && html.contains("P(Sharpe &gt; 0)"));
+        assert!(html.contains("looks like a data error"), "bad prints");
+        // One entries-and-exits block per strategy, with an anchor.
+        assert!(html.contains(r#"id="rule-20-50-crossover""#));
+        let rules = lab::strategies::catalogue().len();
+        assert_eq!(html.matches("As of the close of").count(), rules);
+        assert!(html.contains(r#"class="marker-up""#) || html.contains(r#"class="marker-down""#));
+        assert!(html.contains("line-s4"), "one color per strategy");
+        assert_eq!(crate::summary::find_forbidden(&html), None);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn quant_portfolio_page() {
+        let dir = build("quant-portfolio");
+        let html = read(&dir, "quant/risk-parity.html");
+        assert!(html.contains("AAA and BBB, each weighted by the inverse of its volatility"));
+        assert!(html.contains("Equal weight, monthly") && html.contains("Cash (T-bills)"));
+        assert!(html.contains("Weights at the last rebalancing"));
+        assert!(html.contains("Decided at the close of"));
+        assert!(html.contains("P(Sharpe &gt; 0)"), "the shared tables");
+        assert_eq!(crate::summary::find_forbidden(&html), None);
+        let sitemap = read(&dir, "sitemap.xml");
+        assert!(sitemap.contains("quant/risk-parity.html") && sitemap.contains("quant/mkt.html"));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn rule_anchors() {
+        assert_eq!(anchor("20/50 crossover"), "rule-20-50-crossover");
+        assert_eq!(anchor("200-day filter"), "rule-200-day-filter");
     }
 
     #[test]

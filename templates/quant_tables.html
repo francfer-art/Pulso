@@ -1,0 +1,66 @@
+{# The results and risk tables of a market or a portfolio page. Needs
+   `name`, `rows` and `risk_rows` in the including template. #}
+      <div class="table-scroll" role="region" aria-label="{{ name }}: results by rule" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Rule</th>
+              <th scope="col" class="num"><abbr title="Compound annual growth rate">CAGR</abbr></th>
+              <th scope="col" class="num"><abbr title="Yearly return lost to trading costs">Cost drag</abbr></th>
+              <th scope="col" class="num">Volatility</th>
+              <th scope="col" class="num">Max drawdown</th>
+              <th scope="col" class="num">In market</th>
+              <th scope="col" class="num">Trades</th>
+              <th scope="col" class="num">Growth of 1</th>
+            </tr>
+          </thead>
+          <tbody>
+{% for row in rows %}            <tr>
+              <th scope="row">{{ row.rule }}</th>
+              <td class="num {{ row.cagr.class }}">{{ row.cagr.text }}</td>
+              <td class="num">{{ row.cost_drag }}</td>
+              <td class="num">{{ row.volatility }}</td>
+              <td class="num {{ row.max_drawdown.class }}">{{ row.max_drawdown.text }}</td>
+              <td class="num">{{ row.exposure }}</td>
+              <td class="num">{{ row.trades }}</td>
+              <td class="num">{{ row.growth }}</td>
+            </tr>
+{% endfor %}          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="risk-title">
+      <h2 id="risk-title">Risk-adjusted return and uncertainty</h2>
+      <div class="table-scroll" role="region" aria-labelledby="risk-title" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Rule</th>
+              <th scope="col" class="num">Sharpe</th>
+              <th scope="col" class="num"><abbr title="95% confidence interval of the Sharpe ratio: wider when the history is shorter or more irregular">95% interval</abbr></th>
+              <th scope="col" class="num"><abbr title="Probabilistic Sharpe Ratio: estimated probability that the true Sharpe ratio is above zero">P(Sharpe &gt; 0)</abbr></th>
+              <th scope="col" class="num">Sortino</th>
+              <th scope="col" class="num">Calmar</th>
+              <th scope="col" class="num">Ulcer</th>
+              <th scope="col" class="num"><abbr title="Units traded per year: going all in and all out again is 2">Turnover/yr</abbr></th>
+              <th scope="col" class="num">Best year</th>
+              <th scope="col" class="num">Worst year</th>
+            </tr>
+          </thead>
+          <tbody>
+{% for row in risk_rows %}            <tr>
+              <th scope="row">{{ row.rule }}</th>
+              <td class="num">{{ row.sharpe }}</td>
+              <td class="num">{{ row.interval }}</td>
+              <td class="num">{{ row.psr }}</td>
+              <td class="num">{{ row.sortino }}</td>
+              <td class="num">{{ row.calmar }}</td>
+              <td class="num">{{ row.ulcer }}</td>
+              <td class="num">{{ row.turnover }}</td>
+              <td class="num {{ row.best_year.class }}">{{ row.best_year.text }}</td>
+              <td class="num {{ row.worst_year.class }}">{{ row.worst_year.text }}</td>
+            </tr>
+{% endfor %}          </tbody>
+        </table>
+      </div>

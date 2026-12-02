@@ -201,8 +201,10 @@ src/
   format.rs      # number, percentage and date formatting
   report.rs      # plain-text terminal table (returns per asset)
   lab/           # strategy lab (pure): engine (weights → returns), cash (T-bill returns),
-                 # clean (bad-print filter), rules (L1 rules), stats (summary), positions (entries/exits),
-                 # mod (comparison, position sentence, terminal table)
+                 # clean (bad-print filter), rules (benchmarks), strategies (trait Strategy),
+                 # portfolios (trait Portfolio, Panel), config (strategies.toml), stats (L2 statistics),
+                 # positions (entries/exits, standing), regime_study, mod (comparisons, texts, tables)
+strategies.toml  # the lab's catalogue of rules and portfolios (textbook parameters)
 templates/       # askama templates (.html)
 static/          # style.css, favicon
 assets.toml
@@ -220,6 +222,7 @@ pulso update          # download missing data
 pulso build           # compute and generate public/ from data/ (no network)
 pulso run             # update + build
 pulso lab             # strategy lab backtests, printed in the terminal (no network)
+                      # global options: --assets, --data, --out, --base-url, --strategies
 ```
 
 ### Dependencies (add only when needed)
@@ -332,12 +335,17 @@ is luck or overfitting", with the academic tools for it, written by hand over `&
 - [x] **L2 – Performance statistics**: CAGR, volatility, Sharpe, Sortino, max drawdown, Calmar, Ulcer index,
       exposure, turnover, best/worst year; **Probabilistic Sharpe Ratio** (Bailey & López de Prado: accounts
       for skewness, kurtosis and sample length) and Sharpe confidence intervals.
-- [ ] **L3 – Strategy catalogue**: `trait Strategy` (vs a C table of function pointers), `Box<dyn Strategy>`,
-      parameters as `enum` with data, `strategies.toml`. Single asset: 200-session filter, 50/200 crossover,
-      time-series momentum 12-1 (Moskowitz), volatility targeting. Multi-asset: 60/40 with monthly
-      rebalancing, risk parity (inverse volatility), cross-sectional momentum, dual momentum.
-      **"Does Pulso's own regime carry information?"**: recompute the regime over 20 years of history and
-      measure what followed each Calm/Normal/Tense/Stressed day.
+- [x] **L3 – Strategy catalogue** (Dec 1, 2026): `strategies.toml` → `lab::config` (`enum` variants with their
+      parameters, read by serde from `kind = "..."`). Single-market rules (`trait Strategy`, run on every lab
+      market next to always invested and cash): 200-day filter, 50-day filter, 20/50 crossover, 21-day
+      momentum, 15% volatility target (continuous weight, adjusted only when it moves ≥ 10 points).
+      Multi-market rules (`trait Portfolio`, on a `Panel` aligned on common dates, monthly rebalancing on the
+      first close of each month, next to equal weights of the same markets and cash): 60/40, risk parity
+      (inverse volatility), cross-asset momentum 12-1 (top 3 of 6), dual momentum (S&P vs Euro Stoxx, TLT as
+      the safe asset). **Regime study** (`lab::regime_study`): the home page's regime recomputed for every
+      session with the same `regime.rs` helpers (test: last day = `regime::assess`), and the S&P 500's next
+      21 sessions after each regime, with 95% intervals using n/21 effective observations. Finding: the
+      regime describes next-month volatility (11.8% after Calm, 28% after Stressed), not returns.
 - [ ] **L4 – Overfitting**: in/out of sample and walk-forward; parameter sensitivity heatmap; **Deflated Sharpe
       Ratio** (penalizes the number of variants tried); **Probability of Backtest Overfitting** via
       combinatorially symmetric cross-validation (CSCV).
@@ -373,22 +381,20 @@ go through all remaining phases without stopping; commits are made by the author
 - `build`: metrics → regime → summary (refuses to publish forbidden words) → correlations →
   `data/snapshots/<date>.json` → site in `public/` (home, methodology, one page per asset, quant analysis
   preview, 404, sitemap, robots, OG image). Prints returns/risk tables and the summary in the terminal.
-- Tests: 177, all offline. fmt/clippy clean.
+- Tests: 202, all offline. fmt/clippy clean.
 - Nov 30, 2026: 33 assets (stocks from the US, Europe and Asia, more commodities and crypto), home table
   grouped by section, currency shown next to prices, `core` flag for the global picture, split detection.
 - Phase 7 pending verification: first push must show green CI and a green "Deploy site"; then run the
   workflow by hand (Actions → Deploy site → Run workflow) to check the update + data commit path.
 - Cloudflare: documented in `docs/deploy.md`; needs a custom domain (author's decision), then the `SITE_URL`
   variable and optional `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ZONE_ID` secrets.
-- Strategy lab: **L1 complete** (Dec 1, 2026): `pulso lab` compares always invested, the 200-day filter (with
-  and without costs) and cash on 11 total-return series. The same results are on the site as an early
-  preview (`quant/index.html`: growth-of-1 charts on a log scale, tables, data-error notes), linked from the
-  nav as "Quant analysis · Preview" (`.nav-preview`). The benchmark is labelled "Always invested", not
-  "Buy & hold", because "buy" is a forbidden word on the site. Each market also shows the filter's entries
-  and exits (chart with ▲/▼ markers, latest decisions, current position sentence); `pulso lab` prints the
-  same sentences. **L2 complete** (Dec 1, 2026): Sharpe with 95% interval, PSR (shown as "> 99%"/"< 1%" at
-  the ends, never 100%), Sortino, Calmar (only with a drawdown ≥ 1%), Ulcer, turnover/yr, best/worst full
-  calendar year, and the filter's completed stays (share with a gain, length, average change); second
-  table in `pulso lab` and on the page. `metrics.rs` gained skewness, kurtosis and `normal_cdf` (own `erfc`,
-  Numerical Recipes, error < 1.2e-7). Next: L3 (strategy catalogue).
+- Strategy lab: **L1, L2 and L3 complete** (Dec 1, 2026). `pulso lab` prints every market and portfolio
+  (results, risk-adjusted statistics, regime study, portfolio weights, decisions of the last 30 days); the
+  whole lab runs in under a second. Site: `quant/index.html` (where each rule stands, recent decisions,
+  portfolios, regime study, the rules, what the numbers mean), `quant/<market>.html` (growth of every rule,
+  both tables, per rule: position, stays, 1-year chart with ▲/▼ or the weight for continuous rules, latest
+  decisions) and `quant/<portfolio>.html` (growth vs equal weight, tables, current weights). Shared tables
+  in `templates/quant_tables.html`. The benchmark is labelled "Always invested", not "Buy & hold", because
+  "buy" is a forbidden word on the site. The nav shows "Quant analysis · Preview" (`.nav-preview`) until L6.
+  Next: L4 (overfitting).
 - Cloudflare + custom domain: postponed by the author.

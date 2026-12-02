@@ -38,32 +38,47 @@ pub struct Switch {
     pub weight: f64,
 }
 
-/// The changes of position in `targets` (one per date; `None` = keep the
-/// current weight). Before the first target the rule is in cash, so a first
-/// target that is invested counts as an entry.
+/// The entries and exits in `targets` (one per date; `None` = keep the
+/// current weight): the days the weight goes from zero to positive or back.
+/// Changes in size while invested (e.g. from 60% to 40%) are not entries or
+/// exits. Before the first target the rule is in cash, so a first target
+/// that is invested counts as an entry.
 pub fn switches(dates: &[NaiveDate], targets: &[Option<Vec<f64>>]) -> Vec<Switch> {
-    let mut weight = 0.0;
+    let mut invested = false;
     let mut out = Vec::new();
     for (index, (date, target)) in dates.iter().zip(targets).enumerate() {
         let Some(new) = target.as_ref().and_then(|t| t.first().copied()) else {
             continue;
         };
-        if new != weight {
-            let change = if new > weight {
-                Change::Entered
-            } else {
-                Change::Left
-            };
+        if (new > 0.0) != invested {
+            invested = new > 0.0;
             out.push(Switch {
                 index,
                 date: *date,
-                change,
+                change: if invested {
+                    Change::Entered
+                } else {
+                    Change::Left
+                },
                 weight: new,
             });
-            weight = new;
         }
     }
     out
+}
+
+/// The weight held each day: the last target up to that day, 0 before any.
+pub fn held_weights(targets: &[Option<Vec<f64>>]) -> Vec<f64> {
+    let mut weight = 0.0;
+    targets
+        .iter()
+        .map(|t| {
+            if let Some(w) = t.as_ref().and_then(|t| t.first()) {
+                weight = *w;
+            }
+            weight
+        })
+        .collect()
 }
 
 /// Price change while the rule was in the market, from the close where an
@@ -73,6 +88,39 @@ pub fn change_while_in(closes: &[f64], entry: &Switch, exit: &Switch) -> Option<
     let bought = *closes.get(entry.index + 1)?;
     let sold = *closes.get(exit.index + 1)?;
     Some(sold / bought - 1.0)
+}
+
+/// Where a rule stands at the last close.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Standing {
+    /// Invested since the entry decided on `since`, with this weight now.
+    In { since: NaiveDate, weight: f64 },
+    /// In cash since the exit decided on `since`, or since the start of the
+    /// period if it never entered (`None`).
+    Out { since: Option<NaiveDate> },
+    /// Decided at the last close to enter; carried out at the next close.
+    Entering,
+    /// Decided at the last close to leave; carried out at the next close.
+    Leaving,
+}
+
+/// The standing at day `last`, from the rule's changes up to that day and
+/// the weight it holds then.
+pub fn standing(switches: &[Switch], last: usize, weight: f64) -> Standing {
+    match switches.iter().rev().find(|s| s.index <= last) {
+        Some(s) if s.index == last => match s.change {
+            Change::Entered => Standing::Entering,
+            Change::Left => Standing::Leaving,
+        },
+        Some(s) if s.weight > 0.0 => Standing::In {
+            since: s.date,
+            weight,
+        },
+        Some(s) => Standing::Out {
+            since: Some(s.date),
+        },
+        None => Standing::Out { since: None },
+    }
 }
 
 /// How the completed stays in the market went.
@@ -149,6 +197,32 @@ mod tests {
         let d = dates(3);
         let s = switches(&d, &[w(0.0), None, w(0.0)]);
         assert!(s.is_empty());
+    }
+
+    #[test]
+    fn standing_at_the_last_close() {
+        let d = dates(4);
+        let s = switches(&d, &[w(1.0), None, w(0.0), None]);
+        assert_eq!(standing(&s, 3, 0.0), Standing::Out { since: Some(d[2]) });
+        assert_eq!(standing(&s, 2, 0.0), Standing::Leaving);
+        assert_eq!(
+            standing(&s, 1, 1.0),
+            Standing::In {
+                since: d[0],
+                weight: 1.0
+            }
+        );
+        assert_eq!(standing(&[], 3, 0.0), Standing::Out { since: None });
+    }
+
+    #[test]
+    fn resizing_is_not_an_entry_or_exit() {
+        let d = dates(5);
+        let s = switches(&d, &[w(0.6), w(0.4), None, w(0.0), w(0.3)]);
+        let kinds: Vec<Change> = s.iter().map(|x| x.change).collect();
+        assert_eq!(kinds, [Change::Entered, Change::Left, Change::Entered]);
+        let held = held_weights(&[w(0.6), w(0.4), None, w(0.0), w(0.3)]);
+        assert_eq!(held, [0.6, 0.4, 0.4, 0.0, 0.3]);
     }
 
     #[test]

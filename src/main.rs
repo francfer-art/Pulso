@@ -57,6 +57,10 @@ struct Cli {
     /// Public URL of the site, for canonical and Open Graph links.
     #[arg(long, global = true, default_value = site::DEFAULT_BASE_URL)]
     base_url: String,
+
+    /// The strategy lab's catalogue of rules.
+    #[arg(long, global = true, default_value = "strategies.toml")]
+    strategies: PathBuf,
 }
 
 #[derive(Subcommand)]
@@ -195,9 +199,9 @@ fn run_build(config: &Config, cli: &Cli) -> anyhow::Result<()> {
     }
 
     // The strategy lab is optional: without its data the page says so.
-    let lab = lab_results(config, &cli.data).unwrap_or_else(|err| {
+    let lab = lab_results(config, cli).unwrap_or_else(|err| {
         eprintln!("warning: strategy lab skipped: {err:#}");
-        Vec::new()
+        LabRun::default()
     });
 
     let build = build_id();
@@ -216,7 +220,9 @@ fn run_build(config: &Config, cli: &Cli) -> anyhow::Result<()> {
         updated_at: status.updated_at.unwrap_or_else(Utc::now),
         build_id: &build,
         base_url: &cli.base_url,
-        lab: &lab,
+        lab: &lab.assets,
+        portfolios: &lab.portfolios,
+        regime_study: lab.study.as_ref(),
     };
     site::build_site(&cli.out, &input)?;
     println!(
@@ -226,19 +232,35 @@ fn run_build(config: &Config, cli: &Cli) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Loads the strategy lab's data and runs its rules on every lab asset.
-/// Only reads files: no network.
-fn lab_results(config: &Config, data_dir: &Path) -> anyhow::Result<Vec<lab::AssetResults>> {
-    let yield_path = update::cash_yield_path(data_dir);
+/// Everything the strategy lab produced.
+#[derive(Default)]
+struct LabRun {
+    /// Every single-market rule on every lab market.
+    assets: Vec<lab::AssetResults>,
+    /// Every multi-market rule.
+    portfolios: Vec<lab::PortfolioResults>,
+    /// What followed each of the thermometer's regimes.
+    study: Option<lab::regime_study::RegimeStudy>,
+}
+
+/// The lab market whose next-month returns are measured after each regime.
+const STUDY_MARKET: &str = "sp500";
+
+/// Loads the strategy lab's catalogue and data, and runs every rule. Only
+/// reads files: no network.
+fn lab_results(config: &Config, cli: &Cli) -> anyhow::Result<LabRun> {
+    let catalogue = lab::config::load(&cli.strategies)?;
+    let yield_path = update::cash_yield_path(&cli.data);
     let yields = data::read_csv(&yield_path)
         .with_context(|| format!("{}: run `pulso update` first", yield_path.display()))?;
 
-    let mut results = Vec::new();
+    // Every lab market, cleaned and with its cash returns.
+    let mut markets: Vec<lab::LabAsset> = Vec::new();
     for asset in &config.assets {
         let Some(ticker) = &asset.lab_ticker else {
             continue;
         };
-        let path = update::total_return_path(data_dir, &asset.id);
+        let path = update::total_return_path(&cli.data, &asset.id);
         let series = match data::read_csv(&path) {
             Ok(series) => series,
             Err(err) => {
@@ -247,7 +269,7 @@ fn lab_results(config: &Config, data_dir: &Path) -> anyhow::Result<Vec<lab::Asse
             }
         };
         let (closes, spikes) = lab::clean::remove_spikes(series.dates(), series.closes());
-        let input = lab::LabAsset {
+        markets.push(lab::LabAsset {
             id: asset.id.clone(),
             name: asset.name.clone(),
             ticker: ticker.clone(),
@@ -256,17 +278,75 @@ fn lab_results(config: &Config, data_dir: &Path) -> anyhow::Result<Vec<lab::Asse
             closes,
             days_per_year: asset.days_per_year(),
             spikes,
-        };
-        if let Some(result) = lab::compare_rules(&input)? {
-            results.push(result);
+        });
+    }
+
+    let strategies: Vec<Box<dyn lab::strategies::Strategy>> =
+        catalogue.strategies.iter().map(|s| s.build()).collect();
+    let mut run = LabRun::default();
+    for market in &markets {
+        if let Some(result) = lab::compare(market, &strategies)? {
+            run.assets.push(result);
         }
     }
-    Ok(results)
+    for spec in &catalogue.portfolios {
+        let rule = spec.build();
+        // The markets in the rule's order; skip the rule if one is missing.
+        let inputs: Option<Vec<&lab::LabAsset>> = rule
+            .assets()
+            .iter()
+            .map(|id| markets.iter().find(|m| &m.id == id))
+            .collect();
+        let Some(inputs) = inputs else {
+            eprintln!(
+                "warning: lab: {} uses a market without lab data; skipped",
+                rule.name()
+            );
+            continue;
+        };
+        if let Some(result) =
+            lab::compare_portfolio(rule.as_ref(), &inputs, yields.dates(), yields.closes())?
+        {
+            run.portfolios.push(result);
+        }
+    }
+
+    // The regime study: the thermometer's core markets (raw closes, as on
+    // the home page), on the calendar of the S&P 500 total-return series.
+    let thermometer: Vec<(config::AssetKind, u32, data::Series)> = config
+        .assets
+        .iter()
+        .filter(|a| a.is_core())
+        .filter_map(|a| {
+            let series = data::read_csv(&update::prices_path(&cli.data, &a.id)).ok()?;
+            Some((a.kind, a.days_per_year(), series))
+        })
+        .collect();
+    let series: Vec<lab::regime_study::ThermometerSeries> = thermometer
+        .iter()
+        .map(
+            |(kind, days_per_year, s)| lab::regime_study::ThermometerSeries {
+                kind: *kind,
+                dates: s.dates(),
+                closes: s.closes(),
+                days_per_year: *days_per_year,
+            },
+        )
+        .collect();
+    if let Some(market) = markets.iter().find(|m| m.id == STUDY_MARKET) {
+        let regimes = lab::regime_study::regime_history(&series, &market.dates);
+        run.study = lab::regime_study::study(&market.name, &market.dates, &market.closes, &regimes);
+    }
+    Ok(run)
 }
 
+/// Calendar days covered by the list of recent decisions.
+const RECENT_DAYS: u64 = 30;
+
 /// `pulso lab`
-fn run_lab(config: &Config, data_dir: &Path) -> anyhow::Result<()> {
-    let results = lab_results(config, data_dir)?;
+fn run_lab(config: &Config, cli: &Cli) -> anyhow::Result<()> {
+    let run = lab_results(config, cli)?;
+    let results = &run.assets;
     println!(
         "\nHypothetical backtests on total-return data. Signals at the close, executed at the next close;"
     );
@@ -274,7 +354,7 @@ fn run_lab(config: &Config, data_dir: &Path) -> anyhow::Result<()> {
         "costs of {} bps per unit traded; cash earns the 13-week T-bill rate. Past results do not predict future results.\n",
         lab::engine::DEFAULT_COST_BPS
     );
-    for result in &results {
+    for result in results {
         for spike in &result.spikes {
             println!(
                 "note: {}: the close of {} ({} in one day, undone the next) looks like a bad print; replaced by the previous close",
@@ -284,17 +364,49 @@ fn run_lab(config: &Config, data_dir: &Path) -> anyhow::Result<()> {
             );
         }
     }
+    let groups: Vec<lab::ResultGroup> = results
+        .iter()
+        .map(lab::AssetResults::group)
+        .chain(run.portfolios.iter().map(lab::PortfolioResults::group))
+        .collect();
     println!();
-    print!("{}", lab::results_table(&results));
+    print!("{}", lab::results_table(&groups));
     println!(
         "\nRisk-adjusted returns and their uncertainty (Sharpe and Sortino on returns above cash):\n"
     );
-    print!("{}", lab::risk_table(&results));
-    println!("\nWhere the 200-day filter stands (a description of the rule, not advice):\n");
-    for result in &results {
-        if let Some(sentence) = lab::describe_position(result) {
-            println!("  {}: {sentence}", result.name);
-        }
+    print!("{}", lab::risk_table(&groups));
+    if let Some(study) = &run.study {
+        println!(
+            "\nWhat followed each regime of the thermometer ({}, next {} sessions, {} to {}):\n",
+            study.market,
+            lab::regime_study::HORIZON,
+            format::format_date(study.from),
+            format::format_date(study.to)
+        );
+        print!("{}", lab::study_table(study));
+    }
+    println!("\nPortfolio weights decided at the last monthly rebalancing:\n");
+    for p in &run.portfolios {
+        println!(
+            "  {:<30}  {}  ({})",
+            p.name,
+            lab::portfolios::describe_weights(&p.weights),
+            p.rebalanced
+                .map(format::format_date)
+                .unwrap_or_else(|| format::NOT_AVAILABLE.to_string())
+        );
+    }
+    println!(
+        "\nDecisions of the last {RECENT_DAYS} days, newest first (what the rules did, not advice):\n"
+    );
+    for d in lab::recent_decisions(results, RECENT_DAYS) {
+        println!(
+            "  {:<12}  {:<30}  {:<16}  {}",
+            format::format_date(d.date),
+            d.asset.name,
+            d.rule.name,
+            d.change.label()
+        );
     }
     Ok(())
 }
@@ -311,7 +423,7 @@ fn main() -> anyhow::Result<()> {
             run_update(&config, &cli.data)?;
             run_build(&config, &cli)
         }
-        Command::Lab => run_lab(&config, &cli.data),
+        Command::Lab => run_lab(&config, &cli),
     }
 }
 

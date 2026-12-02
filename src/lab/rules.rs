@@ -1,6 +1,6 @@
-//! The two rules of phase L1, written as plain functions that return the
-//! target weights for one asset. In phase L3 they become implementations of
-//! a `Strategy` trait, next to the rest of the catalogue.
+//! The building blocks of the lab's rules: the two benchmarks (always
+//! invested, all cash) and the moving-average filter used by the catalogue
+//! in [`super::strategies`].
 //!
 //! A rule only looks at closes up to the day it decides: `targets[t]` uses
 //! `closes[..=t]`. The engine then executes it one session later.

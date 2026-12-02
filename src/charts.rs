@@ -214,7 +214,7 @@ pub struct Line<'a> {
     /// (e.g. the first 199 sessions of a 200-session average).
     pub values: &'a [Option<f64>],
     /// CSS class that sets the color and dash pattern.
-    pub class: &'static str,
+    pub class: &'a str,
 }
 
 /// Shape of a chart marker. The shape, not only the color, tells them apart.

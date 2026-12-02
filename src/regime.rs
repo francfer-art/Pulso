@@ -129,8 +129,36 @@ pub fn median(values: &[f64]) -> Option<f64> {
     })
 }
 
+/// The breadth signal: `above` of `total` risk assets above their long
+/// average. `None` without risk assets.
+pub fn breadth_signal(above: usize, total: usize) -> Option<Signal> {
+    (total > 0).then(|| {
+        let share = above as f64 / total as f64;
+        Signal {
+            value: share,
+            points: breadth_points(share),
+        }
+    })
+}
+
+/// A percentile signal (median volatility percentile, VIX percentile).
+pub fn percentile_signal(value: f64) -> Signal {
+    Signal {
+        value,
+        points: percentile_points(value),
+    }
+}
+
+/// The score: the average points of the available signals, or `None` with
+/// fewer than [`MIN_SIGNALS`] of them.
+pub fn combine(signals: &[Option<Signal>]) -> Option<f64> {
+    let available: Vec<u8> = signals.iter().flatten().map(|s| s.points).collect();
+    (available.len() >= MIN_SIGNALS)
+        .then(|| available.iter().map(|&p| f64::from(p)).sum::<f64>() / available.len() as f64)
+}
+
 /// Whether an asset counts as a "risk asset" for breadth.
-fn is_risk_asset(kind: AssetKind) -> bool {
+pub fn is_risk_asset(kind: AssetKind) -> bool {
     matches!(
         kind,
         AssetKind::Index | AssetKind::Stock | AssetKind::Crypto
@@ -148,36 +176,18 @@ pub fn assess(assets: &[AssetMetrics]) -> RegimeAssessment {
         .collect();
     let risk_above = positions.iter().filter(|&&above| above).count();
     let risk_total = positions.len();
-    let breadth = (risk_total > 0).then(|| {
-        let share = risk_above as f64 / risk_total as f64;
-        Signal {
-            value: share,
-            points: breadth_points(share),
-        }
-    });
+    let breadth = breadth_signal(risk_above, risk_total);
 
     let vol_percentiles: Vec<f64> = assets.iter().filter_map(|a| a.vol_percentile).collect();
-    let volatility = median(&vol_percentiles).map(|value| Signal {
-        value,
-        points: percentile_points(value),
-    });
+    let volatility = median(&vol_percentiles).map(percentile_signal);
 
     let vix = assets
         .iter()
         .find(|a| a.kind == AssetKind::LevelIndicator)
         .and_then(|a| a.level_percentile)
-        .map(|value| Signal {
-            value,
-            points: percentile_points(value),
-        });
+        .map(percentile_signal);
 
-    let available: Vec<u8> = [breadth, volatility, vix]
-        .iter()
-        .flatten()
-        .map(|signal| signal.points)
-        .collect();
-    let score = (available.len() >= MIN_SIGNALS)
-        .then(|| available.iter().map(|&p| f64::from(p)).sum::<f64>() / available.len() as f64);
+    let score = combine(&[breadth, volatility, vix]);
 
     RegimeAssessment {
         regime: score.map(Regime::from_score),

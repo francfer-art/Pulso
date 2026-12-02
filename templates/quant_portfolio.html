@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+    <p class="breadcrumb"><a href="../index.html">Overview</a> / <a href="index.html">Quant analysis</a> / {{ name }}</p>
+    <section class="intro prose">
+      <h1>{{ name }} <span class="soon-tag">Preview</span></h1>
+      <p class="lead">{{ description }}</p>
+      <p class="sub">Portfolio of several markets · dividend-adjusted · {{ since }} to {{ until }} ({{ years }} years), on the days all of them traded.</p>
+      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> The weights describe what a mechanical rule decided; they are not advice. <a href="index.html#measures-title">What the numbers mean</a>.</p>
+    </section>
+
+    <section aria-labelledby="growth-title">
+      <h2 id="growth-title">Growth against the same markets in equal parts</h2>
+{% if !chart.is_empty() %}      <figure class="chart">
+        {{ chart|safe }}
+        <figcaption class="legend">{% for item in legend %}<span><i class="{{ item.class }}"></i>{{ item.label }}</span>{% endfor %}<span>Growth of 1, logarithmic scale</span></figcaption>
+      </figure>
+{% endif %}{% include "quant_tables.html" %}
+    </section>
+
+    <section aria-labelledby="weights-title">
+      <h2 id="weights-title">Weights at the last rebalancing</h2>
+      <p class="note">{{ rebalanced }}</p>
+      <div class="table-scroll" role="region" aria-labelledby="weights-title" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Market</th><th scope="col" class="num">Weight</th></tr></thead>
+          <tbody>
+{% for w in weights %}            <tr><th scope="row">{{ w.market }}</th><td class="num">{{ w.weight }}</td></tr>
+{% endfor %}          </tbody>
+        </table>
+      </div>
+    </section>
+{% endblock %}
