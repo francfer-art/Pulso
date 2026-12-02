@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+    <p class="breadcrumb"><a href="../index.html">Overview</a> / <a href="index.html">Quant analysis</a> / {{ name }}</p>
+    <section class="intro prose">
+      <h1>{{ name }}</h1>
+      <p class="lead">{{ description }}</p>
+      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> This page describes how a mechanical rule would have behaved on every market of the lab and where it stands; it is not advice. <a href="methodology.html">How the lab works</a>.</p>
+{% for sentence in sentences %}      <p>{{ sentence }}</p>
+{% endfor %}    </section>
+
+{% if !forest.is_empty() %}    <section aria-labelledby="forest-title">
+      <h2 id="forest-title">Sharpe ratio on every market</h2>
+      <figure class="chart">
+        {{ forest|safe }}
+        <figcaption class="legend"><span>Line: the rule's 95% interval. Dot: its Sharpe ratio. Hollow diamond: always invested over the same days. When the diamond sits inside the line, the history holds little evidence of a difference.</span></figcaption>
+      </figure>
+    </section>
+
+{% endif %}    <section aria-labelledby="markets-title">
+      <h2 id="markets-title">Market by market</h2>
+      <div class="table-scroll" role="region" aria-labelledby="markets-title" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Market</th>
+              <th scope="col">Now</th>
+              <th scope="col" class="num">CAGR</th>
+              <th scope="col" class="num"><abbr title="Always invested, over the same days">Always inv.</abbr></th>
+              <th scope="col" class="num">Sharpe</th>
+              <th scope="col" class="num">95% interval</th>
+              <th scope="col" class="num"><abbr title="Always invested's Sharpe ratio, over the same days">Always inv.</abbr></th>
+              <th scope="col" class="num">Max drawdown</th>
+              <th scope="col" class="num"><abbr title="Always invested's maximum drawdown, over the same days">Always inv.</abbr></th>
+              <th scope="col" class="num"><abbr title="Yearly return lost to trading costs">Cost drag</abbr></th>
+              <th scope="col" class="num"><abbr title="Share of resampled histories where the rule's CAGR beat always invested">Ahead (CAGR)</abbr></th>
+              <th scope="col" class="num"><abbr title="Share of random rules with the same time in the market and number of trades whose Sharpe ratio was lower">Beats random</abbr></th>
+            </tr>
+          </thead>
+          <tbody>
+{% for r in rows %}            <tr>
+              <th scope="row"><a href="{{ r.href }}">{{ r.market }}</a></th>
+              <td class="{{ r.standing.class }}"><span aria-hidden="true">{{ r.standing.symbol }}</span> {{ r.standing.text }}</td>
+              <td class="num {{ r.cagr.class }}">{{ r.cagr.text }}</td>
+              <td class="num {{ r.benchmark_cagr.class }}">{{ r.benchmark_cagr.text }}</td>
+              <td class="num">{{ r.sharpe }}</td>
+              <td class="num">{{ r.interval }}</td>
+              <td class="num">{{ r.benchmark_sharpe }}</td>
+              <td class="num {{ r.max_drawdown.class }}">{{ r.max_drawdown.text }}</td>
+              <td class="num {{ r.benchmark_drawdown.class }}">{{ r.benchmark_drawdown.text }}</td>
+              <td class="num">{{ r.cost_drag }}</td>
+              <td class="num">{{ r.ahead }}</td>
+              <td class="num">{{ r.random }}</td>
+            </tr>
+{% endfor %}          </tbody>
+        </table>
+      </div>
+      <p class="note">Each market is tested over its own period (from the first close where every rule can decide); the links go to the rule's entries and exits on that market.</p>
+    </section>
+{% endblock %}

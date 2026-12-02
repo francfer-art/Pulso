@@ -198,6 +198,8 @@ struct CorrelationRow {
 struct IndexPage {
     common: Common,
     as_of: String,
+    /// One sentence from the strategy lab, linking to it ("" without data).
+    lab_teaser: String,
     sections: Vec<TableSection>,
     /// Columns of the asset table (for the section heading rows).
     columns: usize,
@@ -286,6 +288,8 @@ struct RuleActivity {
     /// The weight moves continuously: a weight chart instead of ▲/▼.
     continuous: bool,
     name: String,
+    /// The rule's page across every market.
+    href: String,
     anchor: String,
     description: String,
     position: String,
@@ -351,6 +355,8 @@ struct QuantAssetPage {
     until: String,
     years: String,
     chart: String,
+    /// Drawdowns of every rule over the whole period.
+    drawdown_chart: String,
     legend: Vec<LegendItem>,
     rows: Vec<QuantRow>,
     risk_rows: Vec<RiskRow>,
@@ -432,6 +438,59 @@ struct OverfittingRow {
 struct StrategyItem {
     name: String,
     description: String,
+    /// Its page, e.g. "rule-200-day-filter.html".
+    href: String,
+}
+
+/// One market on a rule's page.
+struct RuleMarketRow {
+    market: String,
+    href: String,
+    standing: StandingCell,
+    cagr: Cell,
+    benchmark_cagr: Cell,
+    sharpe: String,
+    interval: String,
+    benchmark_sharpe: String,
+    max_drawdown: Cell,
+    benchmark_drawdown: Cell,
+    cost_drag: String,
+    ahead: String,
+    random: String,
+}
+
+/// A rule of the catalogue across every market.
+#[derive(Template)]
+#[template(path = "quant_rule.html")]
+struct QuantRulePage {
+    common: Common,
+    name: String,
+    description: String,
+    sentences: Vec<String>,
+    forest: String,
+    rows: Vec<RuleMarketRow>,
+}
+
+/// One market's data on the lab's methodology page.
+struct DataRow {
+    market: String,
+    ticker: String,
+    since: String,
+}
+
+#[derive(Template)]
+#[template(path = "quant_methodology.html")]
+struct QuantMethodologyPage {
+    common: Common,
+    data: Vec<DataRow>,
+    cost_bps: String,
+    cost_percent: String,
+    variants: usize,
+    walk_forward_years: i32,
+    scenarios: String,
+    monkeys: String,
+    mean_block: String,
+    horizon: usize,
 }
 
 /// Where one rule stands on one market.
@@ -473,8 +532,9 @@ struct MarketLink {
 struct QuantPage {
     common: Common,
     as_of: String,
+    /// "The lab in brief": rule-based sentences.
+    brief: Vec<String>,
     strategies: Vec<StrategyItem>,
-    rule_names: Vec<String>,
     standings: Vec<StandingRow>,
     /// The latest decisions, shown first.
     recent: Vec<RecentRow>,
@@ -490,16 +550,12 @@ struct QuantPage {
     mc_random: Vec<MatrixRow>,
     scenarios: String,
     monkeys: String,
-    mean_block: String,
     variants: usize,
-    walk_forward_years: i32,
     /// The regime study ("" fields when it could not be computed).
     study_rows: Vec<StudyRow>,
     study_market: String,
     study_period: String,
     study_horizon: usize,
-    cost_bps: String,
-    cost_percent: String,
 }
 
 #[derive(Template)]
@@ -555,6 +611,10 @@ pub fn build_site(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError> {
             "",
         ),
         as_of: as_of.clone(),
+        lab_teaser: lab::brief::brief(input.lab, input.regime_study)
+            .into_iter()
+            .next()
+            .unwrap_or_default(),
         sections: table_sections(input.assets),
         columns: ASSET_TABLE_COLUMNS,
         regime_label: regime_label.to_string(),
@@ -682,6 +742,14 @@ fn sitemap_xml(input: &SiteInput) -> String {
             .iter()
             .map(|p| format!("quant/{}.html", p.id)),
     );
+    if let Some(first) = input.lab.first() {
+        paths.extend(
+            first
+                .strategies()
+                .map(|r| format!("quant/{}.html", anchor(&r.name))),
+        );
+        paths.push("quant/methodology.html".to_string());
+    }
     let mut xml = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
     );
@@ -1093,11 +1161,13 @@ fn write_quant_pages(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError>
             "../",
         ),
         as_of,
+        brief: lab::brief::brief(input.lab, input.regime_study),
         strategies: catalogue
             .iter()
             .map(|r| StrategyItem {
                 name: r.name.clone(),
                 description: r.description.clone(),
+                href: format!("{}.html", anchor(&r.name)),
             })
             .collect(),
         standings: input
@@ -1105,7 +1175,6 @@ fn write_quant_pages(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError>
             .iter()
             .map(|asset| standing_row(asset, &rule_names))
             .collect(),
-        rule_names: rule_names.clone(),
         recent,
         recent_more,
         recent_days: RECENT_DECISION_DAYS,
@@ -1146,9 +1215,7 @@ fn write_quant_pages(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError>
             .collect(),
         scenarios: format_number(lab::montecarlo::SCENARIOS as f64, 0),
         monkeys: format_number(lab::montecarlo::MONKEYS as f64, 0),
-        mean_block: format_number(lab::montecarlo::MEAN_BLOCK, 0),
         variants: lab::overfitting::search_space().len(),
-        walk_forward_years: lab::overfitting::WALK_FORWARD_MIN_YEARS,
         study_rows: study
             .map(|s| s.rows.iter().map(study_row).collect())
             .unwrap_or_default(),
@@ -1157,8 +1224,6 @@ fn write_quant_pages(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError>
             .map(|s| format!("{} to {}", format_date(s.from), format_date(s.to)))
             .unwrap_or_default(),
         study_horizon: lab::regime_study::HORIZON,
-        cost_bps: format_number(cost, 0),
-        cost_percent: format_percent(cost / 10_000.0, 2),
     };
     write(
         &out_dir.join("quant").join("index.html"),
@@ -1172,6 +1237,45 @@ fn write_quant_pages(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError>
             &page.render()?,
         )?;
     }
+
+    for name in &rule_names {
+        let page = quant_rule_page(input, name);
+        write(
+            &out_dir.join("quant").join(format!("{}.html", anchor(name))),
+            &page.render()?,
+        )?;
+    }
+
+    let methodology = QuantMethodologyPage {
+        common: common(
+            input,
+            "Quant analysis methodology · Pulso",
+            "How Pulso's strategy lab works: the backtest engine, the data, every statistic, the overfitting checks, the Monte Carlo simulations and the limitations.",
+            "quant/methodology.html",
+            "../",
+        ),
+        data: input
+            .lab
+            .iter()
+            .map(|a| DataRow {
+                market: a.name.clone(),
+                ticker: a.ticker.clone(),
+                since: or_na(a.dates.first().map(|d| format_date(*d))),
+            })
+            .collect(),
+        cost_bps: format_number(cost, 0),
+        cost_percent: format_percent(cost / 10_000.0, 2),
+        variants: lab::overfitting::search_space().len(),
+        walk_forward_years: lab::overfitting::WALK_FORWARD_MIN_YEARS,
+        scenarios: format_number(lab::montecarlo::SCENARIOS as f64, 0),
+        monkeys: format_number(lab::montecarlo::MONKEYS as f64, 0),
+        mean_block: format_number(lab::montecarlo::MEAN_BLOCK, 0),
+        horizon: lab::regime_study::HORIZON,
+    };
+    write(
+        &out_dir.join("quant").join("methodology.html"),
+        &methodology.render()?,
+    )?;
 
     for asset in input.lab {
         let page = quant_asset_page(input, asset);
@@ -1201,6 +1305,255 @@ fn study_row(row: &lab::regime_study::RegimeOutcome) -> StudyRow {
         positive: format_percent(row.positive, 0),
         volatility: format_percent(row.next_volatility, 1),
     }
+}
+
+/// The cell of a standing, shared by the overview and the rule pages.
+fn standing_cell(asset: &AssetResults, rule: &lab::RuleResult) -> StandingCell {
+    use lab::positions::Standing;
+    let continuous = rule.activity.as_ref().is_some_and(|a| a.continuous);
+    match lab::standing(asset, rule) {
+        Some(Standing::In { since, weight }) if continuous => StandingCell {
+            symbol: "▲",
+            text: format!(
+                "At {}, changed {}",
+                format_percent(weight, 0),
+                format_date(lab::last_weight_change(asset, rule).unwrap_or(since))
+            ),
+            class: "pos",
+        },
+        Some(Standing::In { since, .. }) => StandingCell {
+            symbol: "▲",
+            text: format!("In since {}", format_date(since)),
+            class: "pos",
+        },
+        Some(Standing::Out { since: Some(since) }) => StandingCell {
+            symbol: "▼",
+            text: format!("Out since {}", format_date(since)),
+            class: "neg",
+        },
+        Some(Standing::Out { since: None }) => StandingCell {
+            symbol: "▼",
+            text: String::from("Out for the whole period"),
+            class: "neg",
+        },
+        Some(Standing::Entering) => StandingCell {
+            symbol: "▲",
+            text: String::from("Entering at the next close"),
+            class: "pos",
+        },
+        Some(Standing::Leaving) => StandingCell {
+            symbol: "▼",
+            text: String::from("Leaving at the next close"),
+            class: "neg",
+        },
+        None => StandingCell {
+            symbol: "",
+            text: NOT_AVAILABLE.to_string(),
+            class: "",
+        },
+    }
+}
+
+/// A rule of the catalogue across every market: a forest plot of its Sharpe
+/// ratio against always invested, and one row per market.
+fn quant_rule_page(input: &SiteInput, name: &str) -> QuantRulePage {
+    let pairs: Vec<(&AssetResults, &lab::RuleResult, &lab::RuleResult)> = input
+        .lab
+        .iter()
+        .filter_map(|a| {
+            let rule = a.strategies().find(|r| r.name == name)?;
+            let bench = a
+                .rules
+                .iter()
+                .find(|r| r.kind == lab::RuleKind::Benchmark)?;
+            Some((a, rule, bench))
+        })
+        .collect();
+    let description = pairs
+        .first()
+        .map(|(_, r, _)| r.description.clone())
+        .unwrap_or_default();
+    let n = pairs.len();
+    let two = |v: Option<f64>| v.map_or_else(|| NOT_AVAILABLE.to_string(), |v| format_number(v, 2));
+    let sharpe = |r: &lab::RuleResult| r.summary.sharpe;
+
+    let count = |f: &dyn Fn(&lab::RuleResult, &lab::RuleResult) -> bool| {
+        pairs.iter().filter(|(_, r, b)| f(r, b)).count()
+    };
+    let sharper = count(
+        &|r, b| matches!((sharpe(r), sharpe(b)), (Some(x), Some(y)) if x.annualized > y.annualized),
+    );
+    let richer =
+        count(&|r, b| matches!((r.summary.cagr, b.summary.cagr), (Some(x), Some(y)) if x > y));
+    let shallower = count(&|r, b| r.summary.max_drawdown > b.summary.max_drawdown);
+    let inside = count(
+        &|r, b| matches!((sharpe(r), sharpe(b)), (Some(x), Some(y)) if x.low <= y.annualized && y.annualized <= x.high),
+    );
+    let mut sentences = vec![
+        format!(
+            "Compared with always invested, the {name} had a higher Sharpe ratio on {sharper} of {n} markets, a higher yearly return (CAGR) on {richer} and a smaller worst fall on {shallower}."
+        ),
+        format!(
+            "On {inside} of {n} markets, always invested's Sharpe ratio lies inside the rule's 95% interval: on those, the history holds little evidence of a difference."
+        ),
+    ];
+    let simulated: Vec<&lab::montecarlo::MonteCarlo> = pairs
+        .iter()
+        .filter_map(|(_, r, _)| r.montecarlo.as_ref())
+        .collect();
+    if !simulated.is_empty() {
+        let ahead = simulated
+            .iter()
+            .filter(|m| m.bootstrap.as_ref().is_some_and(|b| b.beats_cagr > 0.5))
+            .count();
+        let with_monkeys: Vec<f64> = simulated
+            .iter()
+            .filter_map(|m| m.monkeys.as_ref().map(|k| k.better_than))
+            .collect();
+        let mut text = format!(
+            "In the resampled histories it was ahead of always invested more often than not on {ahead} of {} markets",
+            simulated.len()
+        );
+        if !with_monkeys.is_empty() {
+            let most = with_monkeys.iter().filter(|b| **b > 0.5).count();
+            text.push_str(&format!(
+                ", and it beat most random rules with the same time in the market on {most} of {}.",
+                with_monkeys.len()
+            ));
+        } else {
+            text.push('.');
+        }
+        sentences.push(text);
+    }
+
+    let forest_rows: Vec<charts::ForestRow> = pairs
+        .iter()
+        .filter_map(|(a, r, b)| {
+            let s = sharpe(r)?;
+            Some(charts::ForestRow {
+                label: a.name.clone(),
+                estimate: s.annualized,
+                low: s.low,
+                high: s.high,
+                reference: sharpe(b).map(|x| x.annualized),
+            })
+        })
+        .collect();
+    let forest = charts::forest_plot(
+        &format!("forest-{}", anchor(name)),
+        &forest_rows,
+        &format!("{name}: Sharpe ratio on every market, with its 95% interval"),
+        "Each line is the rule's 95% interval, the dot its Sharpe ratio, and the hollow diamond always invested's Sharpe ratio on the same days.",
+    );
+    let rows = pairs
+        .iter()
+        .map(|(a, r, b)| {
+            let mc = r.montecarlo.as_ref();
+            RuleMarketRow {
+                market: a.name.clone(),
+                href: format!("{}.html#{}", a.id, anchor(name)),
+                standing: standing_cell(a, r),
+                cagr: Cell::signed(r.summary.cagr),
+                benchmark_cagr: Cell::signed(b.summary.cagr),
+                sharpe: two(sharpe(r).map(|s| s.annualized)),
+                interval: sharpe(r)
+                    .map_or_else(|| NOT_AVAILABLE.to_string(), |s| lab::format_sharpe(&s).1),
+                benchmark_sharpe: two(sharpe(b).map(|s| s.annualized)),
+                max_drawdown: Cell::signed(Some(r.summary.max_drawdown)),
+                benchmark_drawdown: Cell::signed(Some(b.summary.max_drawdown)),
+                cost_drag: r
+                    .cost_drag
+                    .map(|d| format_signed_percent(-d, 1))
+                    .unwrap_or_default(),
+                ahead: mc.and_then(|m| m.bootstrap.as_ref()).map_or_else(
+                    || NOT_AVAILABLE.to_string(),
+                    |b| format_percent(b.beats_cagr, 0),
+                ),
+                random: mc.and_then(|m| m.monkeys.as_ref()).map_or_else(
+                    || NOT_AVAILABLE.to_string(),
+                    |k| format_percent(k.better_than, 0),
+                ),
+            }
+        })
+        .collect();
+
+    QuantRulePage {
+        common: common(
+            input,
+            &format!("{name} · Quant analysis · Pulso"),
+            &format!(
+                "{description} Hypothetical backtests on every market of the lab, with costs, dividends and no hindsight."
+            ),
+            &format!("quant/{}.html", anchor(name)),
+            "../",
+        ),
+        name: name.to_string(),
+        description,
+        sentences,
+        forest,
+        rows,
+    }
+}
+
+/// Drawdowns of every rule over the period. Each line keeps the deepest
+/// point of every bucket of days, so no crash disappears in the reduction.
+fn drawdowns_chart(asset: &AssetResults, classes: &[(String, String)]) -> String {
+    let keep = charts::sample_indices(asset.dates.len(), MAX_CHART_POINTS);
+    if keep.len() < 2 {
+        return String::new();
+    }
+    let dates: Vec<_> = keep.iter().map(|&i| asset.dates[i]).collect();
+    let series: Vec<Vec<Option<f64>>> = asset
+        .rules
+        .iter()
+        .map(|rule| {
+            let drawdowns = metrics::drawdown_series(&rule.equity);
+            keep.iter()
+                .enumerate()
+                .map(|(k, &i)| {
+                    // Bucket from this kept day to the next one.
+                    let end = keep
+                        .get(k + 1)
+                        .copied()
+                        .unwrap_or(i + 1)
+                        .min(drawdowns.len());
+                    drawdowns[i..end.max(i + 1)]
+                        .iter()
+                        .copied()
+                        .reduce(f64::min)
+                })
+                .collect()
+        })
+        .collect();
+    let lines: Vec<Line> = series
+        .iter()
+        .zip(classes)
+        .map(|(values, (class, _))| Line {
+            values,
+            class: class.as_str(),
+        })
+        .collect();
+    let worst: Vec<String> = asset
+        .rules
+        .iter()
+        .map(|r| {
+            format!(
+                "{} {}",
+                r.name,
+                format_signed_percent(r.summary.max_drawdown, 1)
+            )
+        })
+        .collect();
+    charts::drawdown_lines_chart(
+        &format!("drawdowns-{}", asset.id),
+        &dates,
+        &lines,
+        &format!(
+            "{}: drawdown of every rule from its previous high",
+            asset.name
+        ),
+        &format!("Worst falls: {}.", worst.join(", ")),
+    )
 }
 
 /// One portfolio's row on the overview: the rule against equal weights.
@@ -1312,59 +1665,15 @@ fn years_text(asset: &AssetResults) -> String {
 
 /// One market's row of "where each rule stands", in catalogue order.
 fn standing_row(asset: &AssetResults, rule_names: &[String]) -> StandingRow {
-    use lab::positions::Standing;
     let cells = rule_names
         .iter()
-        .map(|name| {
-            let rule = asset.strategies().find(|r| &r.name == name);
-            let continuous = rule
-                .and_then(|r| r.activity.as_ref())
-                .is_some_and(|a| a.continuous);
-            match rule.and_then(|rule| lab::standing(asset, rule)) {
-                // A continuous rule: its size and when it last changed.
-                Some(Standing::In { since, weight }) if continuous => StandingCell {
-                    symbol: "▲",
-                    text: format!(
-                        "At {}, changed {}",
-                        format_percent(weight, 0),
-                        format_date(
-                            rule.and_then(|r| lab::last_weight_change(asset, r))
-                                .unwrap_or(since)
-                        )
-                    ),
-                    class: "pos",
-                },
-                Some(Standing::In { since, .. }) => StandingCell {
-                    symbol: "▲",
-                    text: format!("In since {}", format_date(since)),
-                    class: "pos",
-                },
-                Some(Standing::Out { since: Some(since) }) => StandingCell {
-                    symbol: "▼",
-                    text: format!("Out since {}", format_date(since)),
-                    class: "neg",
-                },
-                Some(Standing::Out { since: None }) => StandingCell {
-                    symbol: "▼",
-                    text: String::from("Out for the whole period"),
-                    class: "neg",
-                },
-                Some(Standing::Entering) => StandingCell {
-                    symbol: "▲",
-                    text: String::from("Entering at the next close"),
-                    class: "pos",
-                },
-                Some(Standing::Leaving) => StandingCell {
-                    symbol: "▼",
-                    text: String::from("Leaving at the next close"),
-                    class: "neg",
-                },
-                None => StandingCell {
-                    symbol: "",
-                    text: NOT_AVAILABLE.to_string(),
-                    class: "",
-                },
-            }
+        .map(|name| match asset.strategies().find(|r| &r.name == name) {
+            Some(rule) => standing_cell(asset, rule),
+            None => StandingCell {
+                symbol: "",
+                text: NOT_AVAILABLE.to_string(),
+                class: "",
+            },
         })
         .collect();
     StandingRow {
@@ -1452,6 +1761,7 @@ fn quant_asset_page(input: &SiteInput, asset: &AssetResults) -> QuantAssetPage {
         .map(|rule| RuleActivity {
             continuous: rule.activity.as_ref().is_some_and(|a| a.continuous),
             name: rule.name.clone(),
+            href: format!("{}.html", anchor(&rule.name)),
             anchor: anchor(&rule.name),
             description: rule.description.clone(),
             position: lab::describe_position(asset, rule).unwrap_or_default(),
@@ -1487,6 +1797,7 @@ fn quant_asset_page(input: &SiteInput, asset: &AssetResults) -> QuantAssetPage {
             &asset.rules,
             &classes,
         ),
+        drawdown_chart: drawdowns_chart(asset, &classes),
         legend,
         rows,
         risk_rows: asset.rules.iter().map(risk_row).collect(),
@@ -2251,7 +2562,7 @@ mod tests {
         fs::read_to_string(dir.join(page)).unwrap()
     }
 
-    const PAGES: [&str; 7] = [
+    const PAGES: [&str; 9] = [
         "index.html",
         "methodology.html",
         "assets/up.html",
@@ -2259,6 +2570,8 @@ mod tests {
         "quant/index.html",
         "quant/mkt.html",
         "quant/risk-parity.html",
+        "quant/methodology.html",
+        "quant/rule-200-day-filter.html",
     ];
 
     #[test]
@@ -2308,8 +2621,15 @@ mod tests {
         assert!(html.contains("Portfolios of several markets"));
         assert!(html.contains("Does the thermometer carry information?"));
         assert!(html.contains(r#"<a href="mkt.html#overfitting-title">"#));
-        assert!(html.contains("Probability of backtest overfitting (PBO)"));
-        assert!(html.contains(r#"id="montecarlo-help""#));
+        // The explanations live on the lab's methodology page.
+        assert!(html.contains(r#"href="methodology.html#overfitting-help""#));
+        assert!(html.contains(r#"href="methodology.html#montecarlo-help""#));
+        assert!(html.contains("The lab in brief"));
+        assert!(html.contains(r#"<a href="rule-200-day-filter.html">200-day filter</a>"#));
+        assert!(
+            !html.contains("Preview"),
+            "the section is no longer a preview"
+        );
         assert!(html.contains(r#"<a href="mkt.html#montecarlo-title">"#));
         assert!(html.contains("All days"));
         assert!(html.contains(r#"<a href="risk-parity.html">Risk parity</a>"#));
@@ -2333,6 +2653,11 @@ mod tests {
         assert!(html.contains(r#"class="marker-up""#) || html.contains(r#"class="marker-down""#));
         assert!(html.contains("line-s4"), "one color per strategy");
         assert!(html.contains(r#"id="overfitting-title""#));
+        assert!(html.contains(r#"href="rule-20-50-crossover.html">on every market</a>"#));
+        assert!(
+            html.contains(r#"id="drawdowns-mkt-title""#),
+            "drawdown chart"
+        );
         assert!(html.contains("Monte Carlo: other possible histories"));
         assert!(html.contains(r#"class="bar-pos""#) || html.contains(r#"class="bar-neg""#));
         assert!(html.contains("of the histories (CAGR difference, median"));
@@ -2357,6 +2682,52 @@ mod tests {
         assert_eq!(crate::summary::find_forbidden(&html), None);
         let sitemap = read(&dir, "sitemap.xml");
         assert!(sitemap.contains("quant/risk-parity.html") && sitemap.contains("quant/mkt.html"));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn quant_rule_page_compares_every_market() {
+        let dir = build("quant-rule");
+        let html = read(&dir, "quant/rule-21-day-momentum.html");
+        assert!(html.contains("<h1>21-day momentum</h1>"));
+        assert!(
+            html.contains(
+                "In the market while the close is above the close of 21 sessions earlier."
+            )
+        );
+        assert!(html.contains("had a higher Sharpe ratio on"));
+        assert!(html.contains(r#"class="interval""#), "forest plot");
+        assert!(html.contains(r#"<a href="mkt.html#rule-21-day-momentum">"#));
+        assert_eq!(crate::summary::find_forbidden(&html), None);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn quant_methodology_page() {
+        let dir = build("quant-method");
+        let html = read(&dir, "quant/methodology.html");
+        for anchor in [
+            "engine-title",
+            "data-title",
+            "measures-title",
+            "overfitting-help",
+            "montecarlo-help",
+            "study-help",
+            "limits-title",
+        ] {
+            assert!(html.contains(&format!(r#"id="{anchor}""#)), "{anchor}");
+        }
+        assert!(html.contains("<td>MKT</td>"), "data table");
+        assert!(html.contains("Taxes</strong> are not included"));
+        assert_eq!(crate::summary::find_forbidden(&html), None);
+        // The home page links to the lab with one sentence from it.
+        let home = read(&dir, "index.html");
+        assert!(home.contains("From the strategy lab:"));
+        let sitemap = read(&dir, "sitemap.xml");
+        assert!(
+            sitemap.contains("quant/methodology.html")
+                && sitemap.contains("quant/rule-20-50-crossover.html")
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 

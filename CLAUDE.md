@@ -204,7 +204,7 @@ src/
                  # clean (bad-print filter), rules (benchmarks), strategies (trait Strategy),
                  # portfolios (trait Portfolio, Panel), config (strategies.toml), stats (L2 statistics),
                  # positions (entries/exits, standing), regime_study, overfitting (L4),
-                 # random (SplitMix64), montecarlo (bootstrap, monkeys, threads),
+                 # random (SplitMix64), montecarlo (bootstrap, monkeys, threads), brief (L6 summary),
                  # mod (comparisons, texts, tables)
 strategies.toml  # the lab's catalogue of rules and portfolios (textbook parameters)
 templates/       # askama templates (.html)
@@ -368,11 +368,14 @@ is luck or overfitting", with the academic tools for it, written by hand over `&
       About 110,000 simulations in ~2.5 s on 8 threads (`pulso build` ~3.6 s). New chart: `charts::histogram`.
       Finding: on the S&P 500 the 200-day filter beat 92% of random rules but was ahead of always invested
       in only 12% of the histories; Bitcoin's trend rules beat 95-100% of random rules.
-- [ ] **L6 – "Quant analysis" web section**: polish the section that already exists as a preview
-      (`quant/index.html`, built by `pulso build` since Dec 1, 2026, linked from the nav with a "Preview" tag):
-      one page per strategy, drawdowns, Monte Carlo histogram, sensitivity map, overfitting statistics,
-      extended methodology. Each phase adds its results to the preview page as it lands. Remove the "Preview"
-      tag and the early-preview notice when L4/L5 are on the page.
+- [x] **L6 – "Quant analysis" web section** (Dec 2, 2026): no more "Preview" (nav is a plain link, no tags, no
+      early-preview notice; the hypothetical-backtest notice stays on every lab page). `quant/index.html` opens
+      with "The lab in brief" (`lab::brief`, rule-based, forbidden-words tested) and links every rule;
+      `quant/rule-<name>.html` per catalogue rule (forest plot of Sharpe intervals vs always invested,
+      `charts::forest_plot`, and a market-by-market table with the current standing); `quant/methodology.html`
+      (engine, data table, every statistic, overfitting, Monte Carlo, regime study, limitations); a drawdown
+      chart of every rule on each market page (`charts::drawdown_lines_chart`, bucket minima so no crash is
+      lost); one sentence from the lab on the home page and a link from the main methodology page.
 - [ ] **L7 – Automation and polish**: run the lab in the workflow, measure computation time, lab snapshots,
       snapshot tests on the synthetic market, OG image, devlog and closing post.
 
@@ -396,20 +399,19 @@ go through all remaining phases without stopping; commits are made by the author
 - `build`: metrics → regime → summary (refuses to publish forbidden words) → correlations →
   `data/snapshots/<date>.json` → site in `public/` (home, methodology, one page per asset, quant analysis
   preview, 404, sitemap, robots, OG image). Prints returns/risk tables and the summary in the terminal.
-- Tests: 224, all offline. fmt/clippy clean.
+- Tests: 229, all offline. fmt/clippy clean.
 - Nov 30, 2026: 33 assets (stocks from the US, Europe and Asia, more commodities and crypto), home table
   grouped by section, currency shown next to prices, `core` flag for the global picture, split detection.
 - Phase 7 pending verification: first push must show green CI and a green "Deploy site"; then run the
   workflow by hand (Actions → Deploy site → Run workflow) to check the update + data commit path.
 - Cloudflare: documented in `docs/deploy.md`; needs a custom domain (author's decision), then the `SITE_URL`
   variable and optional `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ZONE_ID` secrets.
-- Strategy lab: **L1 to L5 complete** (Dec 2, 2026). `pulso lab` prints every market and portfolio
-  (results, risk-adjusted statistics, overfitting checks, Monte Carlo, regime study, portfolio weights, decisions of the last 30 days); the
-  whole lab runs in about 3.5 s, mostly the parallel Monte Carlo. Site: `quant/index.html` (where each rule stands, recent decisions,
-  portfolios, regime study, the rules, what the numbers mean), `quant/<market>.html` (growth of every rule,
-  both tables, per rule: position, stays, 1-year chart with ▲/▼ or the weight for continuous rules, latest
-  decisions) and `quant/<portfolio>.html` (growth vs equal weight, tables, current weights). Shared tables
-  in `templates/quant_tables.html`. The benchmark is labelled "Always invested", not "Buy & hold", because
-  "buy" is a forbidden word on the site. The nav shows "Quant analysis · Preview" (`.nav-preview`) until L6.
-  Next: L6 (polish the Quant analysis section and remove the "Preview" tag).
+- Strategy lab: **L1 to L6 complete** (Dec 2, 2026). `pulso lab` prints every market and portfolio (results,
+  risk-adjusted statistics, overfitting checks, Monte Carlo, regime study, portfolio weights, decisions of the
+  last 30 days) in about 3.5 s, mostly the parallel Monte Carlo. Site (22 pages under `quant/`): overview
+  (`index.html`: the lab in brief, where each rule stands, recent decisions, overfitting, Monte Carlo,
+  portfolios, regime study, links), one page per market, per rule and per portfolio, and the lab's own
+  `methodology.html`. Shared tables in `templates/quant_tables.html`. The benchmark is labelled "Always
+  invested", not "Buy & hold", because "buy" is a forbidden word on the site. Next: L7 (automation and polish);
+  ask the author about the open decision (daily vs weekly recomputation) first.
 - Cloudflare + custom domain: postponed by the author.

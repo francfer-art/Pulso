@@ -256,6 +256,30 @@ pub fn line_chart_with_markers(
     title: &str,
     description: &str,
 ) -> String {
+    draw_line_chart(id, dates, lines, markers, false, title, description)
+}
+
+/// Line chart of drawdowns (values at or below 0): the axis tops out at 0%
+/// and is labelled in percent.
+pub fn drawdown_lines_chart(
+    id: &str,
+    dates: &[NaiveDate],
+    lines: &[Line],
+    title: &str,
+    description: &str,
+) -> String {
+    draw_line_chart(id, dates, lines, &[], true, title, description)
+}
+
+fn draw_line_chart(
+    id: &str,
+    dates: &[NaiveDate],
+    lines: &[Line],
+    markers: &[Marker],
+    drawdowns: bool,
+    title: &str,
+    description: &str,
+) -> String {
     let all = lines
         .iter()
         .flat_map(|line| line.values.iter().flatten())
@@ -267,13 +291,18 @@ pub fn line_chart_with_markers(
     if !min.is_finite() {
         return String::new();
     }
-    // A little headroom so lines don't touch the edges.
+    // A little headroom so lines don't touch the edges; drawdowns stop at 0.
     let pad = ((max - min) * 0.05).max(max.abs() * 1e-6);
-    let ticks = nice_ticks(min - pad, max + pad, 4);
+    let top = if drawdowns { 0.0 } else { max + pad };
+    let ticks = nice_ticks(min - pad, top, 4);
     let frame = Frame {
         count: dates.len(),
         min: ticks.first().copied().unwrap_or(min).min(min - pad),
-        max: ticks.last().copied().unwrap_or(max).max(max + pad),
+        max: if drawdowns {
+            0.0
+        } else {
+            ticks.last().copied().unwrap_or(max).max(top)
+        },
     };
     let decimals = match ticks.as_slice() {
         [a, b, ..] => decimals_for_step(b - a),
@@ -283,7 +312,11 @@ pub fn line_chart_with_markers(
     let mut out = String::new();
     open_svg(&mut out, id, WIDTH, HEIGHT, title, description);
     axes(&mut out, &frame, dates, &ticks, |v| {
-        format_number(v, decimals)
+        if drawdowns {
+            format_percent(v, 0)
+        } else {
+            format_number(v, decimals)
+        }
     });
     for line in lines {
         polylines(&mut out, &frame, line.values, line.class);
@@ -693,6 +726,94 @@ pub fn histogram(
     out
 }
 
+/// One row of a [`forest_plot`]: an estimate with its interval, and a
+/// reference value to compare it with.
+pub struct ForestRow {
+    pub label: String,
+    pub estimate: f64,
+    pub low: f64,
+    pub high: f64,
+    pub reference: Option<f64>,
+}
+
+/// A forest plot: one row per item, a horizontal line for the interval, a
+/// dot for the estimate and a hollow diamond for the reference. Overlapping
+/// intervals are easy to see at a glance.
+pub fn forest_plot(id: &str, rows: &[ForestRow], title: &str, description: &str) -> String {
+    const ROW: f64 = 30.0;
+    const LABEL_WIDTH: f64 = 210.0;
+    const TOP: f64 = 8.0;
+    const BOTTOM: f64 = 30.0;
+    if rows.is_empty() {
+        return String::new();
+    }
+    let values = rows
+        .iter()
+        .flat_map(|r| [r.low, r.high, r.estimate].into_iter().chain(r.reference))
+        .filter(|v| v.is_finite());
+    let (lo, hi) = values.fold((0.0_f64, 0.0_f64), |(lo, hi), v| (lo.min(v), hi.max(v)));
+    let ticks = nice_ticks(lo, hi, 5);
+    let (lo, hi) = (
+        ticks.first().copied().unwrap_or(lo).min(lo),
+        ticks.last().copied().unwrap_or(hi).max(hi),
+    );
+    if hi <= lo {
+        return String::new();
+    }
+    let height = TOP + ROW * rows.len() as f64 + BOTTOM;
+    let plot_w = WIDTH - LABEL_WIDTH - MARGIN_RIGHT;
+    let x = |v: f64| LABEL_WIDTH + plot_w * (v - lo) / (hi - lo);
+    let decimals = match ticks.as_slice() {
+        [a, b, ..] => decimals_for_step(b - a),
+        _ => 1,
+    };
+
+    let mut out = String::new();
+    open_svg(&mut out, id, WIDTH, height, title, description);
+    for &tick in &ticks {
+        let _ = write!(
+            out,
+            r#"<line class="{}" x1="{tx:.1}" x2="{tx:.1}" y1="{TOP}" y2="{:.1}"/><text class="axis-label" x="{tx:.1}" y="{:.1}" text-anchor="middle">{}</text>"#,
+            if tick == 0.0 { "split" } else { "grid" },
+            height - BOTTOM,
+            height - 10.0,
+            format_number(tick, decimals),
+            tx = x(tick)
+        );
+    }
+    for (i, row) in rows.iter().enumerate() {
+        let y = TOP + ROW * (i as f64 + 0.5);
+        let _ = write!(
+            out,
+            r#"<text class="heat-label" x="{:.1}" y="{:.1}" text-anchor="end">{}</text><line class="interval" x1="{:.1}" x2="{:.1}" y1="{y:.1}" y2="{y:.1}"/><circle class="estimate" cx="{:.1}" cy="{y:.1}" r="4.5"><title>{}: {} (95% interval {} to {})</title></circle>"#,
+            LABEL_WIDTH - 10.0,
+            y + 4.0,
+            escape_xml(&row.label),
+            x(row.low),
+            x(row.high),
+            x(row.estimate),
+            escape_xml(&row.label),
+            format_number(row.estimate, 2),
+            format_number(row.low, 2),
+            format_number(row.high, 2)
+        );
+        if let Some(reference) = row.reference {
+            let rx = x(reference);
+            let _ = write!(
+                out,
+                r#"<path class="reference" d="M{rx:.1} {:.1}L{:.1} {y:.1}L{rx:.1} {:.1}L{:.1} {y:.1}Z"><title>Reference: {}</title></path>"#,
+                y - 6.0,
+                rx + 6.0,
+                y + 6.0,
+                rx - 6.0,
+                format_number(reference, 2)
+            );
+        }
+    }
+    out.push_str("</svg>");
+    out
+}
+
 /// A line of (x, y) points for [`xy_chart`].
 pub struct XyLine<'a> {
     pub points: &'a [(f64, f64)],
@@ -1086,6 +1207,32 @@ mod tests {
     }
 
     #[test]
+    fn forest_plot_draws_intervals_and_references() {
+        let rows = vec![
+            ForestRow {
+                label: "S&P <500>".to_string(),
+                estimate: 0.5,
+                low: 0.2,
+                high: 0.8,
+                reference: Some(0.52),
+            },
+            ForestRow {
+                label: "Gold".to_string(),
+                estimate: -0.1,
+                low: -0.4,
+                high: 0.2,
+                reference: None,
+            },
+        ];
+        let svg = forest_plot("f", &rows, "t", "d");
+        assert_eq!(svg.matches(r#"class="interval""#).count(), 2);
+        assert_eq!(svg.matches(r#"class="reference""#).count(), 1);
+        assert!(svg.contains("S&amp;P &lt;500&gt;"));
+        assert!(svg.contains(r#"class="split""#), "a line at zero");
+        assert!(forest_plot("f", &[], "t", "d").is_empty());
+    }
+
+    #[test]
     fn xy_chart_places_points_by_value() {
         let a = [(10.0, 0.2), (100.0, 0.5), (300.0, 0.4)];
         let flat = [(10.0, 0.45), (300.0, 0.45)];
@@ -1114,6 +1261,24 @@ mod tests {
         assert!(svg.contains(&format!("{:.1},", MARGIN_LEFT)));
         assert!(svg.contains(&format!("{:.1},", WIDTH - MARGIN_RIGHT)));
         assert!(xy_chart("xy", &[], "x", "t", "d").is_empty());
+    }
+
+    #[test]
+    fn drawdown_lines_are_labelled_in_percent() {
+        let d = dates(3);
+        let values = [Some(0.0), Some(-0.35), Some(-0.1)];
+        let svg = drawdown_lines_chart(
+            "dd",
+            &d,
+            &[Line {
+                values: &values,
+                class: "line-a",
+            }],
+            "t",
+            "d",
+        );
+        assert!(svg.contains(">0%<") && svg.contains("-20%"));
+        assert!(!svg.contains(">10%<"), "nothing above zero");
     }
 
     #[test]

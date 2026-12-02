@@ -2,9 +2,9 @@
 {% block content %}
     <p class="breadcrumb"><a href="../index.html">Overview</a> / <a href="index.html">Quant analysis</a> / {{ name }}</p>
     <section class="intro">
-      <h1>{{ name }} <span class="soon-tag">Preview</span></h1>
+      <h1>{{ name }}</h1>
       <p class="lead"><span class="sub">{{ ticker }} · dividend-adjusted · {{ since }} to {{ until }} ({{ years }} years)</span></p>
-      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> Entries and exits describe what mechanical rules did; they are not advice. <a href="index.html#measures-title">What the numbers mean</a>.</p>
+      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> Entries and exits describe what mechanical rules did; they are not advice. <a href="methodology.html#measures-title">What the numbers mean</a>.</p>
     </section>
 
     <section aria-labelledby="growth-title">
@@ -13,12 +13,16 @@
         {{ chart|safe }}
         <figcaption class="legend">{% for item in legend %}<span><i class="{{ item.class }}"></i>{{ item.label }}</span>{% endfor %}<span>Growth of 1, logarithmic scale</span></figcaption>
       </figure>
+{% endif %}{% if !drawdown_chart.is_empty() %}      <figure class="chart">
+        {{ drawdown_chart|safe }}
+        <figcaption class="legend">{% for item in legend %}<span><i class="{{ item.class }}"></i>{{ item.label }}</span>{% endfor %}<span>Drawdown from the previous high</span></figcaption>
+      </figure>
 {% endif %}{% include "quant_tables.html" %}{% for note in notes %}      <p class="note">{{ note }}</p>
 {% endfor %}    </section>
 
 {% if let Some(o) = overfitting %}    <section aria-labelledby="overfitting-title">
       <h2 id="overfitting-title">Overfitting checks</h2>
-      <p class="note">What happens when you search for the best parameter: dozens of variants tried on the same history, and how much of the winner's result survives. <a href="index.html#overfitting-help">How to read this</a>.</p>
+      <p class="note">What happens when you search for the best parameter: dozens of variants tried on the same history, and how much of the winner's result survives. <a href="methodology.html#overfitting-help">How to read this</a>.</p>
 {% for sentence in o.sentences %}      <p>{{ sentence }}</p>
 {% endfor %}{% if !o.lookback_chart.is_empty() %}      <figure class="chart">
         {{ o.lookback_chart|safe }}
@@ -43,7 +47,7 @@
 
 {% endif %}{% if let Some(mc) = montecarlo %}    <section aria-labelledby="montecarlo-title">
       <h2 id="montecarlo-title">Monte Carlo: other possible histories</h2>
-      <p class="note">{{ scenarios }} alternative histories built from blocks of real days (a stationary bootstrap), with each rule and always invested resampled on the same days, and {{ monkeys }} random rules with the same time in the market and number of trades as each real one. Ranges go from the 5th to the 95th percentile. <a href="index.html#montecarlo-help">How to read this</a>.</p>
+      <p class="note">{{ scenarios }} alternative histories built from blocks of real days (a stationary bootstrap), with each rule and always invested resampled on the same days, and {{ monkeys }} random rules with the same time in the market and number of trades as each real one. Ranges go from the 5th to the 95th percentile. <a href="methodology.html#montecarlo-help">How to read this</a>.</p>
       <div class="table-scroll" role="region" aria-labelledby="montecarlo-title" tabindex="0">
         <table>
           <thead>
@@ -80,7 +84,7 @@
       <h2 id="activity-title">Entries and exits</h2>
       <p class="note">Each rule's decisions over the last year: ▲ entered the market, ▼ left it (decided at that close, carried out at the next one).</p>
 {% for a in activities %}      <section class="rule-activity" aria-labelledby="{{ a.anchor }}">
-        <h3 id="{{ a.anchor }}">{{ a.name }}</h3>
+        <h3 id="{{ a.anchor }}">{{ a.name }} <a class="more" href="{{ a.href }}">on every market</a></h3>
         <p class="note">{{ a.description }}</p>
 {% if !a.position.is_empty() %}        <p class="position">{{ a.position }}</p>
 {% endif %}{% if !a.stays.is_empty() %}        <p class="note">{{ a.stays }}</p>

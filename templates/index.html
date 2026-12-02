@@ -19,7 +19,8 @@
       <div class="summary">
         <h2>Today in brief</h2>
 {% for sentence in summary %}        <p>{{ sentence }}</p>
-{% endfor %}      </div>
+{% endfor %}{% if !lab_teaser.is_empty() %}        <p class="note lab-teaser">From the strategy lab: {{ lab_teaser }} <a href="quant/index.html">Quant analysis</a>.</p>
+{% endif %}      </div>
     </section>
 
     <section aria-labelledby="assets-title">

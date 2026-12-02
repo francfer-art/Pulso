@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block content %}
+    <p class="breadcrumb"><a href="../index.html">Overview</a> / <a href="index.html">Quant analysis</a> / Methodology</p>
+    <section class="intro prose">
+      <h1>Quant analysis methodology</h1>
+      <p class="lead">How the strategy lab tests simple rules: the backtest engine, the data, every statistic, the overfitting checks, the Monte Carlo simulations, and what all of it cannot tell.</p>
+      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> Everything in the lab describes how mechanical rules would have behaved in the past; none of it is advice.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="engine-title">
+      <h2 id="engine-title">How the backtests work</h2>
+      <ul>
+        <li><strong>No hindsight.</strong> A decision only uses closes up to the day it is taken, and is carried out at the next close.</li>
+        <li><strong>Costs.</strong> Every trade costs {{ cost_bps }} basis points ({{ cost_percent }}) of the amount traded. "Cost drag" shows how much yearly return they took.</li>
+        <li><strong>Total return.</strong> Prices include dividends (a total-return index or an ETF that tracks the market). Money out of the market earns the T-bill rate.</li>
+        <li><strong>Broad markets only.</strong> Single stocks are left out: they were picked today, knowing how they did, which would flatter any backtest (survivorship bias).</li>
+        <li><strong>Same days for every rule</strong> on each market, from the first close where all of them can decide.</li>
+      </ul>
+      <p>The engine works day by day: the portfolio earns each day's returns with the weights it held at the previous close (<code>r = Σ w<sub>i</sub> r<sub>i</sub> + (1 − Σ w<sub>i</sub>) · c</code>, where c is the cash return), the weights drift with prices, and at the close it trades to any new target, paying the cost on the amount traded. Tests check that a rule always invested with no costs reproduces the market exactly, that costs never improve a result, and that changing future prices never changes past results.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="data-title">
+      <h2 id="data-title">Data</h2>
+      <p>Daily dividend-adjusted closes from Yahoo Finance of an investable version of each market: a total-return index where Yahoo has one, an ETF that tracks the market otherwise. ETFs include their fees and, for commodities, the cost of rolling futures; a total-return index has no fees. Each market is measured in its own currency, with no conversion. The cash return is the 13-week US Treasury bill yield (^IRX), accrued per calendar day on a 360-day year with the yield known at the previous close.</p>
+      <div class="table-scroll" role="region" aria-labelledby="data-title" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Market</th><th scope="col">Data used</th><th scope="col">From</th></tr></thead>
+          <tbody>
+{% for d in data %}            <tr><th scope="row">{{ d.market }}</th><td>{{ d.ticker }}</td><td>{{ d.since }}</td></tr>
+{% endfor %}          </tbody>
+        </table>
+      </div>
+      <p>Isolated bad prints (a move of at least 25% undone the next session to within 5%) are replaced by the previous close and disclosed on the market's page. The stored data is never changed.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="measures-title">
+      <h2 id="measures-title">What the numbers mean</h2>
+      <ul>
+        <li><strong>CAGR</strong>: the constant yearly growth that would turn the starting amount into the final one, <code>(E<sub>end</sub> / E<sub>start</sub>)<sup>1/years</sup> − 1</code>.</li>
+        <li><strong>Cost drag</strong>: the yearly return lost to trading costs (CAGR with costs minus CAGR without them).</li>
+        <li><strong>Volatility</strong>: annualized standard deviation of daily returns. How bumpy the ride was.</li>
+        <li><strong>Max drawdown</strong>: the worst fall from a previous high. The pain an investor would have had to sit through.</li>
+        <li><strong>In market</strong>: share of the time invested. <strong>Trades</strong>: days on which the rule changed its position.</li>
+        <li><strong>Growth of 1</strong>: what 1 unit became by the end, before taxes.</li>
+      </ul>
+      <p>Risk-adjusted measures use <strong>returns above cash</strong> (<code>e = r − c</code>): money in T-bills earns a return without taking any risk, so only what a rule earned on top of that counts.</p>
+      <ul>
+        <li><strong>Sharpe ratio</strong>: <code>mean(e) / std(e) × √N</code>, with N = 252 trading days (365 for Bitcoin). Return per unit of risk; around 0.5 is typical of a stock index over decades.</li>
+        <li><strong>95% interval</strong>: a Sharpe ratio measured on a finite, irregular history is uncertain. Its standard error is <code>√((1 − γ<sub>3</sub>·SR + (γ<sub>4</sub> − 1)/4·SR²) / (n − 1))</code> (Mertens; Bailey and López de Prado), with n days, skewness γ<sub>3</sub> and kurtosis γ<sub>4</sub>: fewer days, larger losses than gains or fatter tails widen it. When the intervals of two rules overlap widely, the history holds little evidence that one is better than the other.</li>
+        <li><strong>P(Sharpe &gt; 0)</strong>, the Probabilistic Sharpe Ratio: <code>Φ(SR / standard error)</code>, an estimate of the probability that the true Sharpe ratio is above zero, given the sample. It measures how much evidence the past contains, not what comes next.</li>
+        <li><strong>Sortino ratio</strong>: like the Sharpe ratio, but only days below zero count as risk.</li>
+        <li><strong>Calmar ratio</strong>: CAGR divided by the size of the maximum drawdown (not shown when the worst fall is below 1%).</li>
+        <li><strong>Ulcer index</strong>: <code>√(mean(D<sub>t</sub>²))</code> over the daily drawdowns: it grows with how deep and how long the falls lasted.</li>
+        <li><strong>Turnover per year</strong>: units traded per year; going all in and all out again is 2.</li>
+        <li><strong>Best and worst year</strong>: the calendar years fully inside the period.</li>
+      </ul>
+      <h3 id="overfitting-help">Overfitting checks</h3>
+      <p>Try enough variants on the same history and one of them will look good by chance. These checks measure how much of the winner's result survives that search. The {{ variants }} variants were fixed before looking at any result: filters of 10 to 300 sessions, crossovers of 5-50 against 50-300 sessions, momentum of 5 to 252 sessions.</p>
+      <ul>
+        <li><strong>Luck threshold</strong>: the Sharpe ratio the best of N variants with no skill would reach by chance, <code>√V · ((1 − γ)·Φ⁻¹(1 − 1/N) + γ·Φ⁻¹(1 − 1/(N·e)))</code>, where V is the variance of the variants' Sharpe ratios and γ ≈ 0.5772 (Bailey and López de Prado).</li>
+        <li><strong>Deflated Sharpe ratio</strong>: the probability that the best variant's true Sharpe ratio is above zero once the luck threshold is taken into account. The variants are correlated (a 190-day and a 200-day filter behave alike), so counting all of them as separate tries makes this test somewhat strict.</li>
+        <li><strong>Probability of backtest overfitting (PBO)</strong>: the history is cut into 16 blocks; for each of the 12,870 ways of picking 8 of them as one half, the best variant of that half is ranked in the other half. PBO is the share of splits where it lands in the bottom half (Bailey, Borwein, López de Prado and Zhu). Around 50% means picking the best carries no information; near 0% means the winner keeps winning.</li>
+        <li><strong>Walk-forward</strong>: every January, the variant with the best Sharpe ratio on all the years so far is chosen and held for the year, after at least {{ walk_forward_years }} years of history. Only past data is used, and switching variants pays its costs. It answers the practical question: would searching for the best parameter have helped?</li>
+        <li><strong>Sensitivity maps</strong> (on each market's page): the Sharpe ratio of every variant. A good parameter surrounded by good neighbours is more believable than an isolated peak.</li>
+      </ul>
+      <h3 id="montecarlo-help">Monte Carlo</h3>
+      <p>A backtest shows one history. Monte Carlo asks how the same rules would have fared in other histories that look like it, and how they compare with chance.</p>
+      <ul>
+        <li><strong>Stationary bootstrap</strong> (Politis and Romano): a new history of the same length is built by taking runs of consecutive real days from random places, each run {{ mean_block }} sessions long on average (the length is random, which keeps the statistics stable). Runs preserve the short-term behaviour of markets, such as calm and stormy weeks. The rule and always invested are resampled on the same days, so every history is a fair comparison. {{ scenarios }} histories per rule and market.</li>
+        <li><strong>Ranges</strong>: from the 5th to the 95th percentile of the {{ scenarios }} results. Nine histories out of ten fell inside.</li>
+        <li><strong>Ahead (CAGR or Sharpe)</strong>: the share of histories where the rule beat always invested.</li>
+        <li><strong>Random rules</strong> ("monkeys"): {{ monkeys }} rules that enter and leave the market at random, with the same time in the market and about the same number of trades as the real rule, run with the same costs. If the real rule's Sharpe ratio does not beat most of them, its timing added nothing that chance could not.</li>
+        <li>Every simulation uses a fixed seed (a SplitMix64 generator), so the numbers can be reproduced exactly.</li>
+      </ul>
+    </section>
+
+    <section class="prose" aria-labelledby="study-help">
+      <h2 id="study-help">The regime study</h2>
+      <p>The home page's regime (Calm, Normal, Tense, Stressed) is recomputed for every past session with exactly the same code and only the data available at each close; a test checks that the last day matches the home page. For each regime, the lab measures the S&amp;P 500's total return and volatility over the next {{ horizon }} sessions. Consecutive days share most of their next month, so the 95% intervals count about one independent observation per {{ horizon }} days.</p>
+    </section>
+
+    <section class="prose" aria-labelledby="limits-title">
+      <h2 id="limits-title">What the lab cannot tell</h2>
+      <ul>
+        <li><strong>The future.</strong> Every number describes one past, plus resampled versions of it. Markets change; a rule that worked for decades can stop working.</li>
+        <li><strong>Taxes</strong> are not included. Rules that trade often usually pay more of them.</li>
+        <li><strong>Costs are simplified</strong>: a flat {{ cost_bps }} basis points per unit traded. Real spreads and slippage vary, and are larger in a crash, exactly when trend rules trade.</li>
+        <li><strong>Trading at the close</strong> is assumed to be possible at the closing price.</li>
+        <li><strong>The markets were chosen today.</strong> Single stocks are left out for this reason, but the choice of markets itself (Bitcoin, for example) also reflects what we know now.</li>
+        <li><strong>The rules are public and old.</strong> Their usual parameters (200 days, 12 months) were popularized after looking at decades of data, so even the "textbook" values carry some hindsight.</li>
+        <li><strong>Different periods.</strong> Each market starts when its total-return data starts, so markets are not compared over the same years.</li>
+      </ul>
+    </section>
+{% endblock %}

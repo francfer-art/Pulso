@@ -3,6 +3,7 @@
 //! Everything here is a pure function over numbers already in memory: the
 //! data is loaded elsewhere (`main.rs`), so every piece can be tested by hand.
 
+pub mod brief;
 pub mod cash;
 pub mod clean;
 pub mod config;

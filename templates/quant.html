@@ -2,11 +2,17 @@
 {% block content %}
     <p class="breadcrumb"><a href="../index.html">Overview</a> / Quant analysis</p>
     <section class="intro prose">
-      <h1>Quant analysis <span class="soon-tag">Preview</span></h1>
-      <p class="lead">How simple, well-known rules would have behaved in the past, measured with an honest backtest: trading costs included, no hindsight, dividends and interest counted. And where each rule stands at the latest close.</p>
-      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> The entries and exits below show what mechanical rules did and where they stand; they are a description, not advice. Early preview: the Sharpe intervals, the overfitting checks and the Monte Carlo simulations below measure how much of each result could be luck.</p>
+      <h1>Quant analysis</h1>
+      <p class="lead">How simple, well-known rules would have behaved in the past, measured with an honest backtest: trading costs included, no hindsight, dividends and interest counted. And how much of each result could be luck.</p>
+      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> The entries and exits below show what mechanical rules did and where they stand; they are a description, not advice. <a href="methodology.html">How the lab works</a>.</p>
     </section>
 
+{% if !brief.is_empty() %}    <section class="summary-block" aria-labelledby="brief-title">
+      <h2 id="brief-title">The lab in brief</h2>
+{% for sentence in brief %}      <p>{{ sentence }}</p>
+{% endfor %}    </section>
+
+{% endif %}
     <section aria-labelledby="stands-title">
       <h2 id="stands-title">Where each rule stands</h2>
       <p class="note">At the close of {{ as_of }}. ▲ in the market, ▼ out of it; the date is the close where the rule decided its last change, carried out at the next close. Faster rules change more often.</p>
@@ -16,7 +22,7 @@
           <thead>
             <tr>
               <th scope="col">Market</th>
-{% for name in rule_names %}              <th scope="col">{{ name }}</th>
+{% for s in strategies %}              <th scope="col"><a href="{{ s.href }}">{{ s.name }}</a></th>
 {% endfor %}            </tr>
           </thead>
           <tbody>
@@ -69,7 +75,7 @@
 
 {% if !overfitting.is_empty() %}    <section aria-labelledby="overfitting-title">
       <h2 id="overfitting-title">Overfitting checks</h2>
-      <p class="note">On each market, {{ variants }} variants of three families were tried (filters, average crossovers and momentum, with many lengths). These columns measure how much the best one's result can be trusted. <a href="#overfitting-help">How to read them</a>.</p>
+      <p class="note">On each market, {{ variants }} variants of three families were tried (filters, average crossovers and momentum, with many lengths). These columns measure how much the best one's result can be trusted. <a href="methodology.html#overfitting-help">How to read them</a>.</p>
       <div class="table-scroll" role="region" aria-labelledby="overfitting-title" tabindex="0">
         <table>
           <thead>
@@ -103,11 +109,11 @@
 
 {% endif %}{% if !mc_beats.is_empty() %}    <section aria-labelledby="montecarlo-title">
       <h2 id="montecarlo-title">Monte Carlo: other possible histories</h2>
-      <p class="note">For each rule, {{ scenarios }} alternative histories glued together from blocks of real days. Share of them where the rule ended with a higher CAGR than always invested. <a href="#montecarlo-help">How to read this</a>.</p>
+      <p class="note">For each rule, {{ scenarios }} alternative histories glued together from blocks of real days. Share of them where the rule ended with a higher CAGR than always invested. <a href="methodology.html#montecarlo-help">How to read this</a>.</p>
       <div class="table-scroll" role="region" aria-label="Share of resampled histories ahead of always invested" tabindex="0">
         <table class="standings">
           <thead>
-            <tr><th scope="col">Market</th>{% for name in rule_names %}<th scope="col" class="num">{{ name }}</th>{% endfor %}</tr>
+            <tr><th scope="col">Market</th>{% for s in strategies %}<th scope="col" class="num"><a href="{{ s.href }}">{{ s.name }}</a></th>{% endfor %}</tr>
           </thead>
           <tbody>
 {% for row in mc_beats %}            <tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th>{% for cell in row.cells %}<td class="num">{{ cell }}</td>{% endfor %}</tr>
@@ -118,7 +124,7 @@
       <div class="table-scroll" role="region" aria-label="Share of random rules beaten" tabindex="0">
         <table class="standings">
           <thead>
-            <tr><th scope="col">Market</th>{% for name in rule_names %}<th scope="col" class="num">{{ name }}</th>{% endfor %}</tr>
+            <tr><th scope="col">Market</th>{% for s in strategies %}<th scope="col" class="num"><a href="{{ s.href }}">{{ s.name }}</a></th>{% endfor %}</tr>
           </thead>
           <tbody>
 {% for row in mc_random %}            <tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th>{% for cell in row.cells %}<td class="num">{{ cell }}</td>{% endfor %}</tr>
@@ -191,24 +197,20 @@
 {% endfor %}          </tbody>
         </table>
       </div>
-      <p class="note">Read it as a description of the past: whether calm or stressed days were followed by different months, and how certain that difference is. It is not a forecast.</p>
+      <p class="note">Read it as a description of the past: whether calm or stressed days were followed by different months, and how certain that difference is. It is not a forecast. <a href="methodology.html#study-help">How it is computed</a>.</p>
     </section>
 
 {% endif %}    <section class="prose" aria-labelledby="rules-title">
       <h2 id="rules-title">The rules</h2>
+      <p>Each rule has a page with its results on every market. All of them are compared with <strong>always invested</strong> (in the market from the first day to the last) and <strong>cash</strong> (13-week US Treasury bills), over the same days.</p>
       <ul>
-        <li><strong>Always invested</strong>: in the market from the first day to the last. The benchmark.</li>
-{% for s in strategies %}        <li><strong>{{ s.name }}</strong>: {{ s.description }}</li>
-{% endfor %}        <li><strong>Cash (T-bills)</strong>: never in the market; earns the 13-week US Treasury bill rate.</li>
-      </ul>
-      <p>How they are tested:</p>
+{% for s in strategies %}        <li><a href="{{ s.href }}"><strong>{{ s.name }}</strong></a>: {{ s.description }}</li>
+{% endfor %}      </ul>
+{% if !portfolios.is_empty() %}      <p>Portfolios of several markets, rebalanced monthly:</p>
       <ul>
-        <li><strong>No hindsight.</strong> A decision only uses closes up to the day it is taken, and is carried out at the next close.</li>
-        <li><strong>Costs.</strong> Every trade costs {{ cost_bps }} basis points ({{ cost_percent }}) of the amount traded. "Cost drag" shows how much yearly return they took.</li>
-        <li><strong>Total return.</strong> Prices include dividends (a total-return index or an ETF that tracks the market). Money out of the market earns the T-bill rate.</li>
-        <li><strong>Broad markets only.</strong> Single stocks are left out: they were picked today, knowing how they did, which would flatter any backtest (survivorship bias).</li>
-        <li><strong>Same days for every rule</strong> on each market, from the first close where all of them can decide.</li>
-      </ul>
+{% for p in portfolios %}        <li><a href="{{ p.href }}"><strong>{{ p.name }}</strong></a></li>
+{% endfor %}      </ul>
+{% endif %}      <p><a href="methodology.html">Methodology</a>: how the backtests work, the data, what every number means, and what the lab cannot tell.</p>
     </section>
 
     <section aria-labelledby="markets-title">
@@ -219,44 +221,4 @@
 {% endfor %}      </ul>
     </section>
 
-    <section class="prose" aria-labelledby="measures-title">
-      <h2 id="measures-title">What the numbers mean</h2>
-      <ul>
-        <li><strong>CAGR</strong>: the constant yearly growth that would turn the starting amount into the final one, <code>(E<sub>end</sub> / E<sub>start</sub>)<sup>1/years</sup> − 1</code>.</li>
-        <li><strong>Cost drag</strong>: the yearly return lost to trading costs (CAGR with costs minus CAGR without them).</li>
-        <li><strong>Volatility</strong>: annualized standard deviation of daily returns. How bumpy the ride was.</li>
-        <li><strong>Max drawdown</strong>: the worst fall from a previous high. The pain an investor would have had to sit through.</li>
-        <li><strong>In market</strong>: share of the time invested. <strong>Trades</strong>: days on which the rule changed its position.</li>
-        <li><strong>Growth of 1</strong>: what 1 unit became by the end, before taxes.</li>
-      </ul>
-      <p>Risk-adjusted measures use <strong>returns above cash</strong> (<code>e = r − c</code>): money in T-bills earns a return without taking any risk, so only what a rule earned on top of that counts.</p>
-      <ul>
-        <li><strong>Sharpe ratio</strong>: <code>mean(e) / std(e) × √N</code>, with N = 252 trading days (365 for Bitcoin). Return per unit of risk; around 0.5 is typical of a stock index over decades.</li>
-        <li><strong>95% interval</strong>: a Sharpe ratio measured on a finite, irregular history is uncertain. Its standard error is <code>√((1 − γ<sub>3</sub>·SR + (γ<sub>4</sub> − 1)/4·SR²) / (n − 1))</code> (Mertens; Bailey and López de Prado), with n days, skewness γ<sub>3</sub> and kurtosis γ<sub>4</sub>: fewer days, larger losses than gains or fatter tails widen it. When the intervals of two rules overlap widely, the history holds little evidence that one is better than the other.</li>
-        <li><strong>P(Sharpe &gt; 0)</strong>, the Probabilistic Sharpe Ratio: <code>Φ(SR / standard error)</code>, an estimate of the probability that the true Sharpe ratio is above zero, given the sample. It measures how much evidence the past contains, not what comes next.</li>
-        <li><strong>Sortino ratio</strong>: like the Sharpe ratio, but only days below zero count as risk.</li>
-        <li><strong>Calmar ratio</strong>: CAGR divided by the size of the maximum drawdown (not shown when the worst fall is below 1%).</li>
-        <li><strong>Ulcer index</strong>: <code>√(mean(D<sub>t</sub>²))</code> over the daily drawdowns: it grows with how deep and how long the falls lasted.</li>
-        <li><strong>Turnover per year</strong>: units traded per year; going all in and all out again is 2.</li>
-        <li><strong>Best and worst year</strong>: the calendar years fully inside the period.</li>
-      </ul>
-      <h3 id="overfitting-help">Overfitting checks</h3>
-      <p>Try enough variants on the same history and one of them will look good by chance. These checks measure how much of the winner's result survives that search. The variants were fixed before looking at any result: filters of 10 to 300 sessions, crossovers of 5-50 against 50-300 sessions, momentum of 5 to 252 sessions.</p>
-      <ul>
-        <li><strong>Luck threshold</strong>: the Sharpe ratio the best of N variants with no skill would reach by chance, <code>√V · ((1 − γ)·Φ⁻¹(1 − 1/N) + γ·Φ⁻¹(1 − 1/(N·e)))</code>, where V is the variance of the variants' Sharpe ratios and γ ≈ 0.5772 (Bailey and López de Prado).</li>
-        <li><strong>Deflated Sharpe ratio</strong>: the probability that the best variant's true Sharpe ratio is above zero once the luck threshold is taken into account. The variants are correlated (a 190-day and a 200-day filter behave alike), so counting all of them as separate tries makes this test somewhat strict.</li>
-        <li><strong>Probability of backtest overfitting (PBO)</strong>: the history is cut into 16 blocks; for each of the 12,870 ways of picking 8 of them as one half, the best variant of that half is ranked in the other half. PBO is the share of splits where it lands in the bottom half (Bailey, Borwein, López de Prado and Zhu). Around 50% means picking the best carries no information; near 0% means the winner keeps winning.</li>
-        <li><strong>Walk-forward</strong>: every January, the variant with the best Sharpe ratio on all the years so far is chosen and held for the year, after at least {{ walk_forward_years }} years of history. Only past data is used, and switching variants pays its costs. It answers the practical question: would searching for the best parameter have helped?</li>
-        <li><strong>Sensitivity maps</strong> (on each market's page): the Sharpe ratio of every variant. A good parameter surrounded by good neighbours is more believable than an isolated peak.</li>
-      </ul>
-      <h3 id="montecarlo-help">Monte Carlo</h3>
-      <p>A backtest shows one history. Monte Carlo asks how the same rules would have fared in other histories that look like it, and how they compare with chance.</p>
-      <ul>
-        <li><strong>Stationary bootstrap</strong> (Politis and Romano): a new history of the same length is built by taking runs of consecutive real days from random places, each run {{ mean_block }} sessions long on average (the length is random, which keeps the statistics stable). Runs preserve the short-term behaviour of markets, such as calm and stormy weeks. The rule and always invested are resampled on the same days, so every history is a fair comparison. {{ scenarios }} histories per rule and market.</li>
-        <li><strong>Ranges</strong>: from the 5th to the 95th percentile of the {{ scenarios }} results. Nine histories out of ten fell inside.</li>
-        <li><strong>Ahead (CAGR or Sharpe)</strong>: the share of histories where the rule beat always invested.</li>
-        <li><strong>Random rules</strong> ("monkeys"): {{ monkeys }} rules that enter and leave the market at random, with the same time in the market and about the same number of trades as the real rule, run with the same costs. If the real rule's Sharpe ratio does not beat most of them, its timing added nothing that chance could not.</li>
-        <li>Every simulation uses a fixed seed (a SplitMix64 generator), so the numbers can be reproduced exactly.</li>
-      </ul>
-    </section>
 {% endblock %}
