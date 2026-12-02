@@ -611,6 +611,221 @@ pub fn heatmap(
     out
 }
 
+/// A line of (x, y) points for [`xy_chart`].
+pub struct XyLine<'a> {
+    pub points: &'a [(f64, f64)],
+    pub class: &'a str,
+    /// Draw a dot on every point (for few, discrete points).
+    pub dots: bool,
+}
+
+/// Line chart over a numeric x axis (e.g. a parameter), not over dates.
+pub fn xy_chart(
+    id: &str,
+    lines: &[XyLine],
+    x_label: &str,
+    title: &str,
+    description: &str,
+) -> String {
+    let all: Vec<(f64, f64)> = lines
+        .iter()
+        .flat_map(|l| l.points.iter().copied())
+        .filter(|(x, y)| x.is_finite() && y.is_finite())
+        .collect();
+    if all.len() < 2 {
+        return String::new();
+    }
+    let fold = |f: fn(&(f64, f64)) -> f64| {
+        all.iter()
+            .map(f)
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
+                (lo.min(v), hi.max(v))
+            })
+    };
+    let (x_min, x_max) = fold(|p| p.0);
+    let (y_min, y_max) = fold(|p| p.1);
+    let pad = ((y_max - y_min) * 0.08).max(0.02);
+    let y_ticks = nice_ticks(y_min - pad, y_max + pad, 4);
+    let (lo, hi) = (
+        y_ticks.first().copied().unwrap_or(y_min).min(y_min - pad),
+        y_ticks.last().copied().unwrap_or(y_max).max(y_max + pad),
+    );
+    let plot_w = WIDTH - MARGIN_LEFT - MARGIN_RIGHT;
+    let plot_h = HEIGHT - MARGIN_TOP - MARGIN_BOTTOM;
+    let x = |v: f64| {
+        if x_max > x_min {
+            MARGIN_LEFT + plot_w * (v - x_min) / (x_max - x_min)
+        } else {
+            MARGIN_LEFT + plot_w / 2.0
+        }
+    };
+    let y = |v: f64| MARGIN_TOP + plot_h * (hi - v) / (hi - lo);
+    let decimals = match y_ticks.as_slice() {
+        [a, b, ..] => decimals_for_step(b - a),
+        _ => 2,
+    };
+
+    let mut out = String::new();
+    open_svg(&mut out, id, WIDTH, HEIGHT, title, description);
+    for &tick in &y_ticks {
+        let _ = write!(
+            out,
+            r#"<line class="grid" x1="{MARGIN_LEFT}" x2="{:.1}" y1="{yy:.1}" y2="{yy:.1}"/><text class="axis-label" x="{:.1}" y="{:.1}" text-anchor="end">{}</text>"#,
+            WIDTH - MARGIN_RIGHT,
+            MARGIN_LEFT - 8.0,
+            y(tick) + 4.0,
+            format_number(tick, decimals),
+            yy = y(tick)
+        );
+    }
+    for tick in nice_ticks(x_min, x_max, 6)
+        .into_iter()
+        .filter(|t| *t >= x_min && *t <= x_max)
+    {
+        let _ = write!(
+            out,
+            r#"<text class="axis-label" x="{:.1}" y="{:.1}" text-anchor="middle">{}</text>"#,
+            x(tick),
+            HEIGHT - 8.0,
+            format_number(tick, 0)
+        );
+    }
+    let _ = write!(
+        out,
+        r#"<text class="axis-label" x="{:.1}" y="{:.1}" text-anchor="end">{}</text>"#,
+        WIDTH - MARGIN_RIGHT,
+        HEIGHT - 22.0,
+        escape_xml(x_label)
+    );
+    for line in lines {
+        let points: Vec<String> = line
+            .points
+            .iter()
+            .filter(|(a, b)| a.is_finite() && b.is_finite())
+            .map(|&(a, b)| format!("{:.1},{:.1}", x(a), y(b)))
+            .collect();
+        if points.is_empty() {
+            continue;
+        }
+        let _ = write!(
+            out,
+            r#"<polyline class="{}" points="{}"/>"#,
+            line.class,
+            points.join(" ")
+        );
+        if line.dots {
+            for &(a, b) in line.points {
+                let _ = write!(
+                    out,
+                    r#"<circle class="{}-dot" cx="{:.1}" cy="{:.1}" r="3"/>"#,
+                    line.class,
+                    x(a),
+                    y(b)
+                );
+            }
+        }
+    }
+    out.push_str("</svg>");
+    out
+}
+
+/// A rectangular grid of numbers (e.g. the Sharpe ratio of every parameter
+/// pair), colored by how far each value is from `center`: blue above, red
+/// below, stronger with the distance (full at `scale`). Every cell shows
+/// its value, so color is never the only signal.
+pub struct Grid<'a> {
+    pub row_title: &'a str,
+    pub column_title: &'a str,
+    pub rows: &'a [String],
+    pub columns: &'a [String],
+    /// `values[row][column]`; `None` for an empty cell.
+    pub values: &'a [Vec<Option<f64>>],
+    pub center: f64,
+    pub scale: f64,
+}
+
+pub fn grid_heatmap(id: &str, grid: &Grid, title: &str, description: &str) -> String {
+    const CELL_W: f64 = 52.0;
+    const CELL_H: f64 = 32.0;
+    const LABEL_WIDTH: f64 = 96.0;
+    const HEADER_HEIGHT: f64 = 44.0;
+    let (rows, columns) = (grid.rows.len(), grid.columns.len());
+    if rows == 0 || columns == 0 {
+        return String::new();
+    }
+    let width = LABEL_WIDTH + CELL_W * columns as f64 + 4.0;
+    let height = HEADER_HEIGHT + CELL_H * rows as f64 + 4.0;
+    let mut out = String::new();
+    open_svg(&mut out, id, width, height, title, description);
+
+    let _ = write!(
+        out,
+        r#"<text class="heat-title" x="{:.1}" y="14" text-anchor="middle">{}</text>"#,
+        LABEL_WIDTH + CELL_W * columns as f64 / 2.0,
+        escape_xml(grid.column_title)
+    );
+    let _ = write!(
+        out,
+        r#"<text class="heat-title" x="4" y="14">{}</text>"#,
+        escape_xml(grid.row_title)
+    );
+    for (j, label) in grid.columns.iter().enumerate() {
+        let _ = write!(
+            out,
+            r#"<text class="heat-label" x="{:.1}" y="{:.1}" text-anchor="middle">{}</text>"#,
+            LABEL_WIDTH + CELL_W * (j as f64 + 0.5),
+            HEADER_HEIGHT - 8.0,
+            escape_xml(label)
+        );
+    }
+    for (i, label) in grid.rows.iter().enumerate() {
+        let _ = write!(
+            out,
+            r#"<text class="heat-label" x="{:.1}" y="{:.1}" text-anchor="end">{}</text>"#,
+            LABEL_WIDTH - 8.0,
+            HEADER_HEIGHT + CELL_H * (i as f64 + 0.5) + 4.0,
+            escape_xml(label)
+        );
+    }
+    for i in 0..rows {
+        for j in 0..columns {
+            let Some(value) = grid.values.get(i).and_then(|r| r.get(j)).copied().flatten() else {
+                continue;
+            };
+            let x = LABEL_WIDTH + CELL_W * j as f64;
+            let y = HEADER_HEIGHT + CELL_H * i as f64;
+            let gap = value - grid.center;
+            let base = if gap >= 0.0 {
+                "--heat-pos"
+            } else {
+                "--heat-neg"
+            };
+            let strength = if grid.scale > 0.0 {
+                (gap.abs() / grid.scale).min(1.0)
+            } else {
+                0.0
+            };
+            let _ = write!(
+                out,
+                r#"<g><title>{} {}, {} {}: {}</title><rect x="{x:.1}" y="{y:.1}" width="{:.1}" height="{:.1}" rx="3" style="fill: rgba(var({base}), {:.2})"/><text class="heat-value" x="{:.1}" y="{:.1}" text-anchor="middle">{}</text></g>"#,
+                escape_xml(grid.row_title),
+                escape_xml(&grid.rows[i]),
+                escape_xml(grid.column_title),
+                escape_xml(&grid.columns[j]),
+                format_number(value, 2),
+                CELL_W - 3.0,
+                CELL_H - 3.0,
+                0.06 + 0.6 * strength,
+                x + (CELL_W - 3.0) / 2.0,
+                y + (CELL_H - 3.0) / 2.0 + 4.5,
+                format_number(value, 2)
+            );
+        }
+    }
+    out.push_str("</svg>");
+    out
+}
+
 /// Semicircular gauge with four bands (Calm, Normal, Tense, Stressed) and
 /// a needle at `score`, from 0 to 3. Band edges are `thresholds`.
 pub fn regime_gauge(
@@ -749,6 +964,63 @@ mod tests {
         assert_eq!(line_chart("m", &d, &lines, "t", "d"), {
             line_chart_with_markers("m", &d, &lines, &[], "t", "d")
         });
+    }
+
+    #[test]
+    fn grid_heatmap_colors_around_the_center() {
+        let rows = vec!["5".to_string(), "10".to_string()];
+        let columns = vec!["50".to_string(), "100".to_string()];
+        let values = vec![vec![Some(0.8), Some(0.5)], vec![None, Some(0.2)]];
+        let grid = Grid {
+            row_title: "Fast",
+            column_title: "Slow",
+            rows: &rows,
+            columns: &columns,
+            values: &values,
+            center: 0.5,
+            scale: 0.3,
+        };
+        let svg = grid_heatmap("g", &grid, "Title", "Desc");
+        assert_eq!(svg.matches("<rect").count(), 3, "empty cells are not drawn");
+        assert!(
+            svg.contains("--heat-pos), 0.66"),
+            "0.3 above: full strength"
+        );
+        assert!(svg.contains("--heat-neg), 0.66"));
+        assert!(svg.contains("<title>Fast 5, Slow 50: 0.80</title>"));
+        let empty = Grid { rows: &[], ..grid };
+        assert!(grid_heatmap("g", &empty, "t", "d").is_empty());
+    }
+
+    #[test]
+    fn xy_chart_places_points_by_value() {
+        let a = [(10.0, 0.2), (100.0, 0.5), (300.0, 0.4)];
+        let flat = [(10.0, 0.45), (300.0, 0.45)];
+        let svg = xy_chart(
+            "xy",
+            &[
+                XyLine {
+                    points: &a,
+                    class: "line-s1",
+                    dots: true,
+                },
+                XyLine {
+                    points: &flat,
+                    class: "line-hold",
+                    dots: false,
+                },
+            ],
+            "sessions",
+            "t",
+            "d",
+        );
+        assert_eq!(svg.matches("<circle").count(), 3);
+        assert!(svg.contains(r#"class="line-s1-dot""#));
+        assert!(svg.contains(">sessions<"));
+        // x = 10 sits on the left margin, x = 300 on the right one.
+        assert!(svg.contains(&format!("{:.1},", MARGIN_LEFT)));
+        assert!(svg.contains(&format!("{:.1},", WIDTH - MARGIN_RIGHT)));
+        assert!(xy_chart("xy", &[], "x", "t", "d").is_empty());
     }
 
     #[test]

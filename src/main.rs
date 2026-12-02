@@ -285,7 +285,8 @@ fn lab_results(config: &Config, cli: &Cli) -> anyhow::Result<LabRun> {
         catalogue.strategies.iter().map(|s| s.build()).collect();
     let mut run = LabRun::default();
     for market in &markets {
-        if let Some(result) = lab::compare(market, &strategies)? {
+        if let Some(mut result) = lab::compare(market, &strategies)? {
+            result.overfitting = lab::overfitting::analyze(market)?;
             run.assets.push(result);
         }
     }
@@ -375,6 +376,11 @@ fn run_lab(config: &Config, cli: &Cli) -> anyhow::Result<()> {
         "\nRisk-adjusted returns and their uncertainty (Sharpe and Sortino on returns above cash):\n"
     );
     print!("{}", lab::risk_table(&groups));
+    println!(
+        "\nOverfitting checks: {} variants per market (Sharpe ratios annualized; walk-forward, always invested and 200-day filter over the walk-forward years):\n",
+        lab::overfitting::search_space().len()
+    );
+    print!("{}", lab::overfitting_table(results));
     if let Some(study) = &run.study {
         println!(
             "\nWhat followed each regime of the thermometer ({}, next {} sessions, {} to {}):\n",

@@ -7,6 +7,7 @@ pub mod cash;
 pub mod clean;
 pub mod config;
 pub mod engine;
+pub mod overfitting;
 pub mod portfolios;
 pub mod positions;
 pub mod regime_study;
@@ -103,6 +104,8 @@ pub struct AssetResults {
     /// Always invested first, then the catalogue in order, then cash.
     pub rules: Vec<RuleResult>,
     pub spikes: Vec<clean::Spike>,
+    /// The overfitting checks of phase L4 (filled in separately).
+    pub overfitting: Option<overfitting::Report>,
 }
 
 impl AssetResults {
@@ -411,6 +414,7 @@ pub fn compare(
         closes: asset.closes[start..].to_vec(),
         rules,
         spikes: asset.spikes.clone(),
+        overfitting: None,
     }))
 }
 
@@ -618,6 +622,45 @@ pub fn risk_table(groups: &[ResultGroup]) -> String {
             ]);
         }
     }
+    render_table(&headers, &rows, &align)
+}
+
+/// Terminal table of the overfitting checks, one row per market.
+pub fn overfitting_table(assets: &[AssetResults]) -> String {
+    let headers = [
+        "Market",
+        "Best in hindsight",
+        "Sharpe",
+        "Luck",
+        "Deflated",
+        "PBO",
+        "Walk-forward",
+        "Always inv.",
+        "200-day",
+    ];
+    let mut align = [Align::Right; 9];
+    align[0] = Align::Left;
+    align[1] = Align::Left;
+    let na = || NOT_AVAILABLE.to_string();
+    let two = |v: Option<f64>| v.map_or_else(na, |v| format_number(v, 2));
+    let rows: Vec<Vec<String>> = assets
+        .iter()
+        .filter_map(|a| {
+            let r = a.overfitting.as_ref()?;
+            let wf = r.walk_forward.as_ref();
+            Some(vec![
+                a.name.clone(),
+                r.best.as_ref().map_or_else(na, |(n, _)| n.clone()),
+                two(r.best.as_ref().map(|(_, s)| *s)),
+                two(r.luck_threshold),
+                r.deflated_sharpe.map_or_else(na, format_probability),
+                r.pbo.map_or_else(na, |p| format_percent(p.probability, 0)),
+                two(wf.and_then(|w| w.sharpe)),
+                two(wf.and_then(|w| w.benchmark_sharpe)),
+                two(wf.and_then(|w| w.filter_sharpe)),
+            ])
+        })
+        .collect();
     render_table(&headers, &rows, &align)
 }
 
@@ -836,6 +879,7 @@ mod tests {
             closes: vec![100.0, 104.0, 105.0],
             rules: Vec::new(),
             spikes: Vec::new(),
+            overfitting: None,
         };
 
         let entered = rule(vec![switch(0, Change::Entered, 1.0)], vec![average()]);

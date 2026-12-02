@@ -8,15 +8,39 @@ sits in front for a custom domain, caching and protection.
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | every push and pull request | `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` |
-| `deploy.yml` | weekdays at 22:30 UTC (backup at 01:30 UTC), and by hand | `pulso run` (download + build), commit `data/` if it changed, deploy |
+| `deploy.yml` | weekdays at 22:30 UTC via an external trigger (see below), GitHub's own schedule as a backup, and by hand | `pulso run` (download + build), commit `data/` if it changed, deploy |
 | `deploy.yml` | every push to `main` | `pulso build` from the committed data (no network), deploy |
 
 - Only `public/` is uploaded to Pages, so nothing else in the repository is reachable from the site.
 - The data commit is made with the workflow's own token, which never triggers another workflow run, so
   there are no loops.
-- GitHub disables scheduled workflows after 60 days without repository activity. The daily data commits
-  count as activity, so this only matters if the job keeps failing for two months.
+- GitHub's `schedule` event is best effort: in this repository it was dropped most nights and once ran
+  about 12 hours late (Nov 30 - Dec 1, 2026). That is why the daily run is started from outside.
 - To run the daily job by hand: **Actions → Deploy site → Run workflow**.
+
+## Daily trigger from outside GitHub
+
+A free cron service (cron-job.org) calls GitHub's API every weekday at 22:30 UTC to start the workflow, the
+same as pressing **Run workflow**. The token lives only in that service, never in this repository.
+
+1. **Token** (GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens →
+   Generate new token):
+   - Name `pulso-daily-trigger`, an expiration date (note it in your calendar).
+   - Repository access: **Only select repositories → Pulso**.
+   - Repository permissions: **Actions: Read and write**. Nothing else (Metadata: read-only is added
+     automatically). With this scope a leaked token can start or cancel runs of this repository, but
+     cannot read secrets or change code.
+2. **Cron job** (cron-job.org → Create cronjob):
+   - URL: `https://api.github.com/repos/francfer-art/Pulso/actions/workflows/deploy.yml/dispatches`
+   - Schedule: custom, Monday to Friday at 22:30, **time zone UTC**.
+   - Advanced → Request method **POST**; headers `Accept: application/vnd.github+json`,
+     `Authorization: Bearer <token>`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`;
+     request body `{"ref":"main"}`.
+   - Enable failure notifications by email.
+3. **Check**: "Test run" must answer **HTTP 204** (no content). A new "Deploy site" run then appears in
+   Actions with the event `workflow_dispatch`. 401 means a wrong or expired token; 403, missing the
+   Actions permission; 404, a wrong URL or a token without access to the repository.
+4. **When the token expires**, generate a new one and replace it in the cron job's header.
 
 ## One-time GitHub setup
 

@@ -192,6 +192,9 @@ svg .line-s2 { fill: none; stroke: var(--chart-s2); stroke-width: 1.5; }
 svg .line-s3 { fill: none; stroke: var(--chart-s3); stroke-width: 1.5; }
 svg .line-s4 { fill: none; stroke: var(--chart-s4); stroke-width: 1.5; }
 svg .line-s5 { fill: none; stroke: var(--chart-s5); stroke-width: 1.5; }
+svg .line-s1-dot { fill: var(--chart-s1); }
+svg .line-s2-dot { fill: var(--chart-s2); }
+svg .line-s3-dot { fill: var(--chart-s3); }
 svg .line-cash { fill: none; stroke: var(--chart-ma-short); stroke-width: 1.5; stroke-dasharray: 5 3; }
 /* Entries (▲, below the price) and exits (▼, above it): shape and color differ. */
 svg .marker-up { fill: var(--pos); }
@@ -210,6 +213,8 @@ svg .spark-line { fill: none; stroke: var(--chart-line); stroke-width: 1.5; }
 svg .spark-dot { fill: var(--chart-line); }
 svg .heat-label { fill: var(--fg); font-size: 12px; font-family: system-ui, sans-serif; }
 svg .heat-value { fill: var(--fg); font-size: 13px; font-weight: 600; font-family: system-ui, sans-serif; }
+svg .heat-title { fill: var(--muted); font-size: 12px; font-weight: 600; }
+.chart.chart-grid { max-width: 460px; }
 svg .gauge-calm { fill: var(--regime-calm); }
 svg .gauge-normal { fill: var(--regime-normal); }
 svg .gauge-tense { fill: var(--regime-tense); }

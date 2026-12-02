@@ -4,7 +4,7 @@
     <section class="intro prose">
       <h1>Quant analysis <span class="soon-tag">Preview</span></h1>
       <p class="lead">How simple, well-known rules would have behaved in the past, measured with an honest backtest: trading costs included, no hindsight, dividends and interest counted. And where each rule stands at the latest close.</p>
-      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> The entries and exits below show what mechanical rules did and where they stand; they are a description, not advice. Early preview: the Sharpe intervals give a first measure of uncertainty, but there are no overfitting tests yet, so a rule that looks better may simply have been lucky. Overfitting tests and Monte Carlo simulations are on the way.</p>
+      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> The entries and exits below show what mechanical rules did and where they stand; they are a description, not advice. Early preview: the Sharpe intervals and the overfitting checks below measure how much of each result could be luck; Monte Carlo simulations are on the way.</p>
     </section>
 
     <section aria-labelledby="stands-title">
@@ -67,7 +67,41 @@
       </details>
 {% endif %}{% endif %}    </section>
 
-{% if !portfolios.is_empty() %}    <section aria-labelledby="portfolios-title">
+{% if !overfitting.is_empty() %}    <section aria-labelledby="overfitting-title">
+      <h2 id="overfitting-title">Overfitting checks</h2>
+      <p class="note">On each market, {{ variants }} variants of three families were tried (filters, average crossovers and momentum, with many lengths). These columns measure how much the best one's result can be trusted. <a href="#overfitting-help">How to read them</a>.</p>
+      <div class="table-scroll" role="region" aria-labelledby="overfitting-title" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Market</th>
+              <th scope="col">Best in hindsight</th>
+              <th scope="col" class="num">Its Sharpe</th>
+              <th scope="col" class="num"><abbr title="Sharpe ratio the best of the variants would show by luck alone, with no skill">Luck threshold</abbr></th>
+              <th scope="col" class="num"><abbr title="Deflated Sharpe ratio: probability that the best variant's true Sharpe is above zero, counting every variant tried">Deflated Sharpe</abbr></th>
+              <th scope="col" class="num"><abbr title="Probability of backtest overfitting">PBO</abbr></th>
+              <th scope="col" class="num"><abbr title="Sharpe ratio of choosing the best variant every January using only the past">Walk-forward</abbr></th>
+              <th scope="col" class="num"><abbr title="Always invested, over the same walk-forward years">Always invested</abbr></th>
+            </tr>
+          </thead>
+          <tbody>
+{% for o in overfitting %}            <tr>
+              <th scope="row"><a href="{{ o.href }}">{{ o.market }}</a></th>
+              <td>{{ o.best }}</td>
+              <td class="num">{{ o.best_sharpe }}</td>
+              <td class="num">{{ o.luck }}</td>
+              <td class="num">{{ o.deflated }}</td>
+              <td class="num">{{ o.pbo }}</td>
+              <td class="num {{ o.walk_forward.class }}">{{ o.walk_forward.text }}</td>
+              <td class="num">{{ o.always }}</td>
+            </tr>
+{% endfor %}          </tbody>
+        </table>
+      </div>
+      <p class="note">Walk-forward in green when choosing with the past beat simply staying invested over the same years, in red when it did not.</p>
+    </section>
+
+{% endif %}{% if !portfolios.is_empty() %}    <section aria-labelledby="portfolios-title">
       <h2 id="portfolios-title">Portfolios of several markets</h2>
       <p class="note">Rules that split money among several markets and rebalance monthly, each next to the same markets in equal parts. Weights are those decided at the last rebalancing.</p>
       <div class="table-scroll" role="region" aria-labelledby="portfolios-title" tabindex="0">
@@ -179,6 +213,15 @@
         <li><strong>Ulcer index</strong>: <code>√(mean(D<sub>t</sub>²))</code> over the daily drawdowns: it grows with how deep and how long the falls lasted.</li>
         <li><strong>Turnover per year</strong>: units traded per year; going all in and all out again is 2.</li>
         <li><strong>Best and worst year</strong>: the calendar years fully inside the period.</li>
+      </ul>
+      <h3 id="overfitting-help">Overfitting checks</h3>
+      <p>Try enough variants on the same history and one of them will look good by chance. These checks measure how much of the winner's result survives that search. The variants were fixed before looking at any result: filters of 10 to 300 sessions, crossovers of 5-50 against 50-300 sessions, momentum of 5 to 252 sessions.</p>
+      <ul>
+        <li><strong>Luck threshold</strong>: the Sharpe ratio the best of N variants with no skill would reach by chance, <code>√V · ((1 − γ)·Φ⁻¹(1 − 1/N) + γ·Φ⁻¹(1 − 1/(N·e)))</code>, where V is the variance of the variants' Sharpe ratios and γ ≈ 0.5772 (Bailey and López de Prado).</li>
+        <li><strong>Deflated Sharpe ratio</strong>: the probability that the best variant's true Sharpe ratio is above zero once the luck threshold is taken into account. The variants are correlated (a 190-day and a 200-day filter behave alike), so counting all of them as separate tries makes this test somewhat strict.</li>
+        <li><strong>Probability of backtest overfitting (PBO)</strong>: the history is cut into 16 blocks; for each of the 12,870 ways of picking 8 of them as one half, the best variant of that half is ranked in the other half. PBO is the share of splits where it lands in the bottom half (Bailey, Borwein, López de Prado and Zhu). Around 50% means picking the best carries no information; near 0% means the winner keeps winning.</li>
+        <li><strong>Walk-forward</strong>: every January, the variant with the best Sharpe ratio on all the years so far is chosen and held for the year, after at least {{ walk_forward_years }} years of history. Only past data is used, and switching variants pays its costs. It answers the practical question: would searching for the best parameter have helped?</li>
+        <li><strong>Sensitivity maps</strong> (on each market's page): the Sharpe ratio of every variant. A good parameter surrounded by good neighbours is more believable than an isolated peak.</li>
       </ul>
     </section>
 {% endblock %}

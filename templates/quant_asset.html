@@ -16,7 +16,32 @@
 {% endif %}{% include "quant_tables.html" %}{% for note in notes %}      <p class="note">{{ note }}</p>
 {% endfor %}    </section>
 
-    <section aria-labelledby="activity-title">
+{% if let Some(o) = overfitting %}    <section aria-labelledby="overfitting-title">
+      <h2 id="overfitting-title">Overfitting checks</h2>
+      <p class="note">What happens when you search for the best parameter: dozens of variants tried on the same history, and how much of the winner's result survives. <a href="index.html#overfitting-help">How to read this</a>.</p>
+{% for sentence in o.sentences %}      <p>{{ sentence }}</p>
+{% endfor %}{% if !o.lookback_chart.is_empty() %}      <figure class="chart">
+        {{ o.lookback_chart|safe }}
+        <figcaption class="legend"><span><i class="l-s1"></i>Moving-average filter</span><span><i class="l-s2"></i>Momentum</span><span><i class="l-cash"></i>Always invested</span><span>Sharpe ratio by number of sessions</span></figcaption>
+      </figure>
+{% endif %}{% if !o.crossover_chart.is_empty() %}      <figure class="chart chart-grid">
+        {{ o.crossover_chart|safe }}
+        <figcaption class="legend"><span>Sharpe ratio of each crossover: blue above always invested, red below.</span></figcaption>
+      </figure>
+{% endif %}{% if !o.choices.is_empty() %}      <details class="data-table">
+        <summary>Walk-forward: the variant chosen each year with the past only</summary>
+        <div class="table-scroll" role="region" aria-label="Walk-forward choices" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Year</th><th scope="col">Variant chosen</th></tr></thead>
+            <tbody>
+{% for c in o.choices %}              <tr><th scope="row">{{ c.year }}</th><td>{{ c.variant }}</td></tr>
+{% endfor %}            </tbody>
+          </table>
+        </div>
+      </details>
+{% endif %}    </section>
+
+{% endif %}    <section aria-labelledby="activity-title">
       <h2 id="activity-title">Entries and exits</h2>
       <p class="note">Each rule's decisions over the last year: ▲ entered the market, ▼ left it (decided at that close, carried out at the next one).</p>
 {% for a in activities %}      <section class="rule-activity" aria-labelledby="{{ a.anchor }}">

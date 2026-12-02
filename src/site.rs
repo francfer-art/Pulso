@@ -17,7 +17,7 @@ use crate::analysis::{
     SMA_LONG, SMA_SHORT, VOL_LONG, VOL_SHORT,
 };
 use crate::analysis::{CORRELATION_LAG, CORRELATION_WINDOW, Correlations};
-use crate::charts::{self, Line, Marker, MarkerShape};
+use crate::charts::{self, Grid, Line, Marker, MarkerShape, XyLine};
 use crate::data::SUSPICIOUS_JUMP;
 use crate::format::{
     NOT_AVAILABLE, format_date, format_datetime, format_number, format_percent, format_price,
@@ -295,6 +295,22 @@ struct RuleActivity {
     decisions: Vec<DecisionRow>,
 }
 
+/// One walk-forward year: the variant chosen with the past only.
+struct ChoiceRow {
+    year: i32,
+    variant: String,
+}
+
+/// The overfitting section of a market page (phase L4).
+struct OverfittingView {
+    sentences: Vec<String>,
+    /// Sharpe ratio against the lookback, for filters and momentum.
+    lookback_chart: String,
+    /// Sharpe ratio of every average crossover.
+    crossover_chart: String,
+    choices: Vec<ChoiceRow>,
+}
+
 /// One market's page in the quant analysis section.
 #[derive(Template)]
 #[template(path = "quant_asset.html")]
@@ -311,6 +327,7 @@ struct QuantAssetPage {
     risk_rows: Vec<RiskRow>,
     notes: Vec<String>,
     activities: Vec<RuleActivity>,
+    overfitting: Option<OverfittingView>,
 }
 
 /// One market's weight in a portfolio.
@@ -364,6 +381,19 @@ struct PortfolioRow {
     equal_cagr: Cell,
     equal_sharpe: String,
     weights: String,
+}
+
+/// One market's overfitting checks on the overview.
+struct OverfittingRow {
+    market: String,
+    href: String,
+    best: String,
+    best_sharpe: String,
+    luck: String,
+    deflated: String,
+    pbo: String,
+    walk_forward: Cell,
+    always: String,
 }
 
 /// A rule of the catalogue, as listed on the overview.
@@ -421,6 +451,9 @@ struct QuantPage {
     recent_days: u64,
     markets: Vec<MarketLink>,
     portfolios: Vec<PortfolioRow>,
+    overfitting: Vec<OverfittingRow>,
+    variants: usize,
+    walk_forward_years: i32,
     /// The regime study ("" fields when it could not be computed).
     study_rows: Vec<StudyRow>,
     study_market: String,
@@ -1049,6 +1082,9 @@ fn write_quant_pages(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError>
             })
             .collect(),
         portfolios: input.portfolios.iter().map(portfolio_row).collect(),
+        overfitting: input.lab.iter().filter_map(overfitting_row).collect(),
+        variants: lab::overfitting::search_space().len(),
+        walk_forward_years: lab::overfitting::WALK_FORWARD_MIN_YEARS,
         study_rows: study
             .map(|s| s.rows.iter().map(study_row).collect())
             .unwrap_or_default(),
@@ -1392,6 +1428,128 @@ fn quant_asset_page(input: &SiteInput, asset: &AssetResults) -> QuantAssetPage {
         risk_rows: asset.rules.iter().map(risk_row).collect(),
         notes,
         activities,
+        overfitting: asset
+            .overfitting
+            .as_ref()
+            .map(|r| overfitting_view(asset, r)),
+    }
+}
+
+fn overfitting_row(asset: &AssetResults) -> Option<OverfittingRow> {
+    let r = asset.overfitting.as_ref()?;
+    let two = |v: Option<f64>| v.map_or_else(|| NOT_AVAILABLE.to_string(), |v| format_number(v, 2));
+    let wf = r.walk_forward.as_ref();
+    let walk = wf.and_then(|w| w.sharpe);
+    let always = wf.and_then(|w| w.benchmark_sharpe);
+    Some(OverfittingRow {
+        market: asset.name.clone(),
+        href: format!("{}.html#overfitting-title", asset.id),
+        best: r
+            .best
+            .as_ref()
+            .map_or_else(|| NOT_AVAILABLE.to_string(), |(n, _)| n.clone()),
+        best_sharpe: two(r.best.as_ref().map(|(_, s)| *s)),
+        luck: two(r.luck_threshold),
+        deflated: r
+            .deflated_sharpe
+            .map_or_else(|| NOT_AVAILABLE.to_string(), lab::format_probability),
+        pbo: r.pbo.map_or_else(
+            || NOT_AVAILABLE.to_string(),
+            |p| format_percent(p.probability, 0),
+        ),
+        // Colored by whether choosing with the past beat simply staying invested.
+        walk_forward: Cell {
+            text: two(walk),
+            class: match (walk, always) {
+                (Some(w), Some(a)) if w > a => "pos",
+                (Some(_), Some(_)) => "neg",
+                _ => "",
+            },
+        },
+        always: two(always),
+    })
+}
+
+fn overfitting_view(asset: &AssetResults, r: &lab::overfitting::Report) -> OverfittingView {
+    use lab::overfitting::{CROSSOVER_FAST, CROSSOVER_SLOW, FILTER_WINDOWS, MOMENTUM_LOOKBACKS};
+    let points = |lookbacks: &[usize], name: &dyn Fn(usize) -> String| -> Vec<(f64, f64)> {
+        lookbacks
+            .iter()
+            .filter_map(|&n| Some((n as f64, r.sharpe(&name(n))?)))
+            .collect()
+    };
+    let filters = points(&FILTER_WINDOWS, &|n| format!("{n}-day filter"));
+    let momentum = points(&MOMENTUM_LOOKBACKS, &|n| format!("{n}-day momentum"));
+    let reference: Vec<(f64, f64)> = r
+        .benchmark_sharpe
+        .map(|b| vec![(5.0, b), (300.0, b)])
+        .unwrap_or_default();
+    let lookback_chart = charts::xy_chart(
+        &format!("sensitivity-{}", asset.id),
+        &[
+            XyLine {
+                points: &reference,
+                class: "line-cash",
+                dots: false,
+            },
+            XyLine {
+                points: &filters,
+                class: "line-s1",
+                dots: true,
+            },
+            XyLine {
+                points: &momentum,
+                class: "line-s2",
+                dots: true,
+            },
+        ],
+        "sessions",
+        &format!(
+            "{}: Sharpe ratio of every filter and momentum lookback",
+            asset.name
+        ),
+        "Sharpe ratio (with costs) against the number of sessions of the average or of the lookback; the dashed line is always invested.",
+    );
+
+    let rows: Vec<String> = CROSSOVER_FAST.iter().map(|f| f.to_string()).collect();
+    let columns: Vec<String> = CROSSOVER_SLOW.iter().map(|s| s.to_string()).collect();
+    let values: Vec<Vec<Option<f64>>> = CROSSOVER_FAST
+        .iter()
+        .map(|fast| {
+            CROSSOVER_SLOW
+                .iter()
+                .map(|slow| r.sharpe(&format!("{fast}/{slow} crossover")))
+                .collect()
+        })
+        .collect();
+    let crossover_chart = charts::grid_heatmap(
+        &format!("crossovers-{}", asset.id),
+        &Grid {
+            row_title: "Fast average",
+            column_title: "Slow average (sessions)",
+            rows: &rows,
+            columns: &columns,
+            values: &values,
+            center: r.benchmark_sharpe.unwrap_or(0.0),
+            scale: 0.3,
+        },
+        &format!("{}: Sharpe ratio of every average crossover", asset.name),
+        "Blue cells beat always invested, red ones fall short; the stronger the color, the larger the gap.",
+    );
+    OverfittingView {
+        sentences: lab::overfitting::describe(r),
+        lookback_chart,
+        crossover_chart,
+        choices: r
+            .walk_forward
+            .iter()
+            .flat_map(|w| w.choices.iter())
+            .rev()
+            .map(|(year, variant)| ChoiceRow {
+                year: *year,
+                variant: variant.clone(),
+            })
+            .collect(),
     }
 }
 
@@ -1887,11 +2045,12 @@ mod tests {
                 change: -0.4,
             }],
         };
-        vec![
-            lab::compare(&asset, &lab::strategies::catalogue())
-                .unwrap()
-                .unwrap(),
-        ]
+        let mut results = lab::compare(&asset, &lab::strategies::catalogue())
+            .unwrap()
+            .unwrap();
+        results.overfitting = lab::overfitting::analyze(&asset).unwrap();
+        assert!(results.overfitting.is_some());
+        vec![results]
     }
 
     fn build(dir_name: &str) -> PathBuf {
@@ -1981,6 +2140,8 @@ mod tests {
         assert!(html.contains("Decisions of the last 30 days"));
         assert!(html.contains("Portfolios of several markets"));
         assert!(html.contains("Does the thermometer carry information?"));
+        assert!(html.contains(r#"<a href="mkt.html#overfitting-title">"#));
+        assert!(html.contains("Probability of backtest overfitting (PBO)"));
         assert!(html.contains("All days"));
         assert!(html.contains(r#"<a href="risk-parity.html">Risk parity</a>"#));
         assert!(html.contains(r#"href="../style.css""#));
@@ -2002,6 +2163,12 @@ mod tests {
         assert_eq!(html.matches("As of the close of").count(), rules);
         assert!(html.contains(r#"class="marker-up""#) || html.contains(r#"class="marker-down""#));
         assert!(html.contains("line-s4"), "one color per strategy");
+        assert!(html.contains(r#"id="overfitting-title""#));
+        assert!(html.contains("Probability of backtest overfitting:"));
+        assert!(
+            html.contains(r#"id="sensitivity-mkt-title""#)
+                && html.contains(r#"id="crossovers-mkt-title""#)
+        );
         assert_eq!(crate::summary::find_forbidden(&html), None);
         fs::remove_dir_all(&dir).unwrap();
     }

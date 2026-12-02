@@ -150,6 +150,59 @@ pub fn normal_cdf(x: f64) -> f64 {
     0.5 * erfc(-x / std::f64::consts::SQRT_2)
 }
 
+/// Inverse of the standard normal CDF: the `x` with `Φ(x) = p`, for
+/// `0 < p < 1`. Φ⁻¹(0.975) ≈ 1.96. Acklam's rational approximation
+/// (relative error below 1.2e-9), split into a central region and two tails.
+pub fn normal_quantile(p: f64) -> Option<f64> {
+    if !(p > 0.0 && p < 1.0) {
+        return None;
+    }
+    const A: [f64; 6] = [
+        -3.969_683_028_665_376e1,
+        2.209_460_984_245_205e2,
+        -2.759_285_104_469_687e2,
+        1.383_577_518_672_69e2,
+        -3.066_479_806_614_716e1,
+        2.506_628_277_459_239,
+    ];
+    const B: [f64; 5] = [
+        -5.447_609_879_822_406e1,
+        1.615_858_368_580_409e2,
+        -1.556_989_798_598_866e2,
+        6.680_131_188_771_972e1,
+        -1.328_068_155_288_572e1,
+    ];
+    const C: [f64; 6] = [
+        -7.784_894_002_430_293e-3,
+        -3.223_964_580_411_365e-1,
+        -2.400_758_277_161_838,
+        -2.549_732_539_343_734,
+        4.374_664_141_464_968,
+        2.938_163_982_698_783,
+    ];
+    const D: [f64; 4] = [
+        7.784_695_709_041_462e-3,
+        3.224_671_290_700_398e-1,
+        2.445_134_137_142_996,
+        3.754_408_661_907_416,
+    ];
+    // Horner's rule for a polynomial given from the highest coefficient.
+    let poly = |coefficients: &[f64], x: f64| coefficients.iter().fold(0.0, |acc, c| acc * x + c);
+    const LOW: f64 = 0.024_25;
+    let x = if p < LOW {
+        let q = (-2.0 * p.ln()).sqrt();
+        poly(&C, q) / (poly(&D, q) * q + 1.0)
+    } else if p > 1.0 - LOW {
+        let q = (-2.0 * (1.0 - p).ln()).sqrt();
+        -poly(&C, q) / (poly(&D, q) * q + 1.0)
+    } else {
+        let q = p - 0.5;
+        let r = q * q;
+        poly(&A, r) * q / (poly(&B, r) * r + 1.0)
+    };
+    Some(x)
+}
+
 /// Complementary error function. Rust's standard library has no `erf`, so
 /// this is the Chebyshev approximation from *Numerical Recipes* (relative
 /// error below 1.2e-7 everywhere, plenty for a probability shown with no
@@ -413,6 +466,24 @@ mod tests {
         assert!(skewness(&[1.0, 1.0, 1.0, -5.0]).unwrap() < 0.0);
         assert_eq!(skewness(&[1.0, 1.0, 1.0]), None);
         assert_eq!(kurtosis(&[1.0, 2.0]), None);
+    }
+
+    #[test]
+    fn normal_quantile_known_values() {
+        let cases = [
+            (0.5, 0.0),
+            (0.975, 1.959_963_985),
+            (0.01, -2.326_347_874),
+            (0.999, 3.090_232_306),
+        ];
+        for (p, expected) in cases {
+            let x = normal_quantile(p).unwrap();
+            assert!((x - expected).abs() < 1e-8, "Φ⁻¹({p}) = {x}");
+            // It is the inverse of the CDF.
+            assert!((normal_cdf(x) - p).abs() < 1e-7);
+        }
+        assert_eq!(normal_quantile(0.0), None);
+        assert_eq!(normal_quantile(1.0), None);
     }
 
     #[test]

@@ -203,7 +203,8 @@ src/
   lab/           # strategy lab (pure): engine (weights → returns), cash (T-bill returns),
                  # clean (bad-print filter), rules (benchmarks), strategies (trait Strategy),
                  # portfolios (trait Portfolio, Panel), config (strategies.toml), stats (L2 statistics),
-                 # positions (entries/exits, standing), regime_study, mod (comparisons, texts, tables)
+                 # positions (entries/exits, standing), regime_study, overfitting (L4),
+                 # mod (comparisons, texts, tables)
 strategies.toml  # the lab's catalogue of rules and portfolios (textbook parameters)
 templates/       # askama templates (.html)
 static/          # style.css, favicon
@@ -236,8 +237,10 @@ When in doubt, ask before adding a dependency.
   `data/` and deploy; pushes to `main` only do `pulso build` (no network) and deploy. `SITE_URL` repo variable
   sets the public URL; optional Cloudflare cache purge if the `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ZONE_ID` secrets exist:
   - Triggered by `schedule` Monday to Friday after the US close (e.g. `30 22 * * 1-5` in UTC) and by `workflow_dispatch` to run it manually.
-  - A backup schedule (`30 1 * * 2-6`) covers runs that GitHub drops under load (it happened on Nov 30, 2026: no
-    scheduled run at all). If both ran, the second finds no changes and commits nothing.
+  - GitHub's schedule proved unreliable (dropped most nights, once ~12 h late), so since Dec 2, 2026 the daily
+    run is started by an **external trigger** (cron-job.org → `workflow_dispatch` API, weekdays 22:30 UTC) with
+    a fine-grained token (this repo only, Actions read/write) stored in that service, never in the repo. Setup
+    in `docs/deploy.md`. The GitHub schedules (`30 22 * * 1-5`, backup `30 1 * * 2-6`) remain as a fallback.
   - Steps: checkout, Rust toolchain with cache, `cargo run --release -- run`, commit `data/` if it changed, deploy `public/` with `actions/upload-pages-artifact` + `actions/deploy-pages`.
   - Minimum required permissions (`contents: write`, `pages: write`, `id-token: write`).
 - A separate CI workflow for push and PR: `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test`.
@@ -346,9 +349,14 @@ is luck or overfitting", with the academic tools for it, written by hand over `&
       session with the same `regime.rs` helpers (test: last day = `regime::assess`), and the S&P 500's next
       21 sessions after each regime, with 95% intervals using n/21 effective observations. Finding: the
       regime describes next-month volatility (11.8% after Calm, 28% after Stressed), not returns.
-- [ ] **L4 – Overfitting**: in/out of sample and walk-forward; parameter sensitivity heatmap; **Deflated Sharpe
-      Ratio** (penalizes the number of variants tried); **Probability of Backtest Overfitting** via
-      combinatorially symmetric cross-validation (CSCV).
+- [x] **L4 – Overfitting** (Dec 2, 2026): `lab::overfitting` with a fixed search space of 67 variants per market
+      (30 filters 10-300, 29 crossovers 5-50 × 50-300, 8 momentum lookbacks 5-252; defined before looking at
+      results). Sensitivity maps (`charts::xy_chart` Sharpe vs lookback, `charts::grid_heatmap` for crossovers),
+      luck threshold (expected max Sharpe of N skill-less tries, needs `metrics::normal_quantile`, Acklam),
+      Deflated Sharpe Ratio, PBO by CSCV (16 blocks, 12,870 splits, block sums + bitmasks), walk-forward
+      (best variant each January on the expanding past, ≥ 5 years, stitched positions re-run with costs).
+      Finding: walk-forward fell short of always invested on 9 of 11 markets; PBO 81% (Nikkei), 88% (silver);
+      Bitcoin is the robust exception. On the site: an overview table and a section on each market page.
 - [ ] **L5 – Monte Carlo**: **stationary bootstrap** (Politis-Romano, random block lengths); distributions of
       CAGR and max drawdown, confidence intervals, share of scenarios beating buy & hold; **"monkey"
       benchmark** (thousands of random strategies with the same exposure). Seeded PRNG, parallel threads.
@@ -381,20 +389,20 @@ go through all remaining phases without stopping; commits are made by the author
 - `build`: metrics → regime → summary (refuses to publish forbidden words) → correlations →
   `data/snapshots/<date>.json` → site in `public/` (home, methodology, one page per asset, quant analysis
   preview, 404, sitemap, robots, OG image). Prints returns/risk tables and the summary in the terminal.
-- Tests: 202, all offline. fmt/clippy clean.
+- Tests: 211, all offline. fmt/clippy clean.
 - Nov 30, 2026: 33 assets (stocks from the US, Europe and Asia, more commodities and crypto), home table
   grouped by section, currency shown next to prices, `core` flag for the global picture, split detection.
 - Phase 7 pending verification: first push must show green CI and a green "Deploy site"; then run the
   workflow by hand (Actions → Deploy site → Run workflow) to check the update + data commit path.
 - Cloudflare: documented in `docs/deploy.md`; needs a custom domain (author's decision), then the `SITE_URL`
   variable and optional `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ZONE_ID` secrets.
-- Strategy lab: **L1, L2 and L3 complete** (Dec 1, 2026). `pulso lab` prints every market and portfolio
-  (results, risk-adjusted statistics, regime study, portfolio weights, decisions of the last 30 days); the
+- Strategy lab: **L1 to L4 complete** (Dec 2, 2026). `pulso lab` prints every market and portfolio
+  (results, risk-adjusted statistics, overfitting checks, regime study, portfolio weights, decisions of the last 30 days); the
   whole lab runs in under a second. Site: `quant/index.html` (where each rule stands, recent decisions,
   portfolios, regime study, the rules, what the numbers mean), `quant/<market>.html` (growth of every rule,
   both tables, per rule: position, stays, 1-year chart with ▲/▼ or the weight for continuous rules, latest
   decisions) and `quant/<portfolio>.html` (growth vs equal weight, tables, current weights). Shared tables
   in `templates/quant_tables.html`. The benchmark is labelled "Always invested", not "Buy & hold", because
   "buy" is a forbidden word on the site. The nav shows "Quant analysis · Preview" (`.nav-preview`) until L6.
-  Next: L4 (overfitting).
+  Next: L5 (Monte Carlo); ask the author about the open decisions (PRNG, threads) first.
 - Cloudflare + custom domain: postponed by the author.
