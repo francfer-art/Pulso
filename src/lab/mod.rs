@@ -7,9 +7,11 @@ pub mod cash;
 pub mod clean;
 pub mod config;
 pub mod engine;
+pub mod montecarlo;
 pub mod overfitting;
 pub mod portfolios;
 pub mod positions;
+pub mod random;
 pub mod regime_study;
 pub mod rules;
 pub mod stats;
@@ -88,6 +90,8 @@ pub struct RuleResult {
     pub equity: Vec<f64>,
     /// Entries and exits (rules from the catalogue only).
     pub activity: Option<Activity>,
+    /// Bootstrap and random-rule simulations (phase L5, filled in separately).
+    pub montecarlo: Option<montecarlo::MonteCarlo>,
 }
 
 /// Every rule's result on one asset, over the same window.
@@ -269,6 +273,7 @@ pub fn compare_portfolio(
             cost_drag: None,
             equity,
             activity: None,
+            montecarlo: None,
         });
     }
     let targets = rule.targets(&panel);
@@ -284,6 +289,7 @@ pub fn compare_portfolio(
             summary,
             equity,
             activity: None,
+            montecarlo: None,
         });
     }
     if let Some((summary, equity)) = run(&rules::all_cash(days), Settings::default())? {
@@ -318,6 +324,7 @@ fn cash_result(summary: Summary, equity: Vec<f64>) -> RuleResult {
         cost_drag: None,
         equity,
         activity: None,
+        montecarlo: None,
     }
 }
 
@@ -367,6 +374,7 @@ pub fn compare(
             cost_drag: None,
             equity,
             activity: None,
+            montecarlo: None,
         });
     }
     for strategy in catalogue {
@@ -399,6 +407,7 @@ pub fn compare(
                 weights: positions::held_weights(&targets)[start..].to_vec(),
                 continuous: strategy.continuous(),
             }),
+            montecarlo: None,
         });
     }
     if let Some((summary, equity)) = evaluate(&rules::all_cash(days), Settings::default())? {
@@ -619,6 +628,55 @@ pub fn risk_table(groups: &[ResultGroup]) -> String {
                 number(s.turnover_per_year),
                 year(s.best_year),
                 year(s.worst_year),
+            ]);
+        }
+    }
+    render_table(&headers, &rows, &align)
+}
+
+/// Terminal table of the Monte Carlo simulations, one row per strategy.
+pub fn montecarlo_table(assets: &[AssetResults]) -> String {
+    let headers = [
+        "Market",
+        "Rule",
+        "CAGR 5-95%",
+        "Always inv. 5-95%",
+        "Max DD 5-95%",
+        "Beats (CAGR)",
+        "Beats random",
+    ];
+    let mut align = [Align::Right; 7];
+    align[0] = Align::Left;
+    align[1] = Align::Left;
+    let na = || NOT_AVAILABLE.to_string();
+    let range = |q: montecarlo::Quantiles| {
+        format!(
+            "{} to {}",
+            format_signed_percent(q.p5, 1),
+            format_signed_percent(q.p95, 1)
+        )
+    };
+    let mut rows = Vec::new();
+    for asset in assets {
+        for (i, rule) in asset.strategies().enumerate() {
+            let Some(mc) = &rule.montecarlo else {
+                continue;
+            };
+            let b = mc.bootstrap.as_ref();
+            rows.push(vec![
+                if i == 0 {
+                    asset.name.clone()
+                } else {
+                    String::new()
+                },
+                rule.name.clone(),
+                b.map_or_else(na, |b| range(b.cagr)),
+                b.map_or_else(na, |b| range(b.benchmark_cagr)),
+                b.map_or_else(na, |b| range(b.max_drawdown)),
+                b.map_or_else(na, |b| format_percent(b.beats_cagr, 0)),
+                mc.monkeys
+                    .as_ref()
+                    .map_or_else(na, |m| format_percent(m.better_than, 0)),
             ]);
         }
     }
@@ -864,6 +922,7 @@ mod tests {
                 indicators,
                 continuous: false,
             }),
+            montecarlo: None,
         };
         let average = || Indicator {
             label: String::from("50-session average"),

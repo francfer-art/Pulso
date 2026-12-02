@@ -295,6 +295,35 @@ struct RuleActivity {
     decisions: Vec<DecisionRow>,
 }
 
+/// One rule's Monte Carlo row on a market page.
+struct McRow {
+    rule: String,
+    cagr: String,
+    drawdown: String,
+    beats_cagr: String,
+    beats_sharpe: String,
+    better_than: String,
+}
+
+/// One rule's histogram of CAGR differences.
+struct McFigure {
+    chart: String,
+    caption: String,
+}
+
+/// The Monte Carlo section of a market page (phase L5).
+struct MonteCarloView {
+    rows: Vec<McRow>,
+    figures: Vec<McFigure>,
+}
+
+/// A market's row in a markets × rules table of the overview.
+struct MatrixRow {
+    name: String,
+    href: String,
+    cells: Vec<String>,
+}
+
 /// One walk-forward year: the variant chosen with the past only.
 struct ChoiceRow {
     year: i32,
@@ -328,6 +357,9 @@ struct QuantAssetPage {
     notes: Vec<String>,
     activities: Vec<RuleActivity>,
     overfitting: Option<OverfittingView>,
+    montecarlo: Option<MonteCarloView>,
+    scenarios: String,
+    monkeys: String,
 }
 
 /// One market's weight in a portfolio.
@@ -452,6 +484,13 @@ struct QuantPage {
     markets: Vec<MarketLink>,
     portfolios: Vec<PortfolioRow>,
     overfitting: Vec<OverfittingRow>,
+    /// Monte Carlo: share of histories ahead of always invested, and share
+    /// of random rules beaten, markets × rules.
+    mc_beats: Vec<MatrixRow>,
+    mc_random: Vec<MatrixRow>,
+    scenarios: String,
+    monkeys: String,
+    mean_block: String,
     variants: usize,
     walk_forward_years: i32,
     /// The regime study ("" fields when it could not be computed).
@@ -1066,7 +1105,7 @@ fn write_quant_pages(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError>
             .iter()
             .map(|asset| standing_row(asset, &rule_names))
             .collect(),
-        rule_names,
+        rule_names: rule_names.clone(),
         recent,
         recent_more,
         recent_days: RECENT_DECISION_DAYS,
@@ -1083,6 +1122,31 @@ fn write_quant_pages(out_dir: &Path, input: &SiteInput) -> Result<(), SiteError>
             .collect(),
         portfolios: input.portfolios.iter().map(portfolio_row).collect(),
         overfitting: input.lab.iter().filter_map(overfitting_row).collect(),
+        mc_beats: input
+            .lab
+            .iter()
+            .map(|a| {
+                matrix_row(a, &rule_names, |mc| {
+                    mc.bootstrap
+                        .as_ref()
+                        .map(|b| format_percent(b.beats_cagr, 0))
+                })
+            })
+            .collect(),
+        mc_random: input
+            .lab
+            .iter()
+            .map(|a| {
+                matrix_row(a, &rule_names, |mc| {
+                    mc.monkeys
+                        .as_ref()
+                        .map(|m| format_percent(m.better_than, 0))
+                })
+            })
+            .collect(),
+        scenarios: format_number(lab::montecarlo::SCENARIOS as f64, 0),
+        monkeys: format_number(lab::montecarlo::MONKEYS as f64, 0),
+        mean_block: format_number(lab::montecarlo::MEAN_BLOCK, 0),
         variants: lab::overfitting::search_space().len(),
         walk_forward_years: lab::overfitting::WALK_FORWARD_MIN_YEARS,
         study_rows: study
@@ -1432,6 +1496,107 @@ fn quant_asset_page(input: &SiteInput, asset: &AssetResults) -> QuantAssetPage {
             .overfitting
             .as_ref()
             .map(|r| overfitting_view(asset, r)),
+        montecarlo: montecarlo_view(asset),
+        scenarios: format_number(lab::montecarlo::SCENARIOS as f64, 0),
+        monkeys: format_number(lab::montecarlo::MONKEYS as f64, 0),
+    }
+}
+
+/// "+5.7% to +12.2%": the 5th to 95th percentile of a simulation.
+fn range_text(q: &lab::montecarlo::Quantiles) -> String {
+    format!(
+        "{} to {}",
+        format_signed_percent(q.p5, 1),
+        format_signed_percent(q.p95, 1)
+    )
+}
+
+fn montecarlo_view(asset: &AssetResults) -> Option<MonteCarloView> {
+    let simulated: Vec<(&lab::RuleResult, &lab::montecarlo::MonteCarlo)> = asset
+        .strategies()
+        .filter_map(|r| Some((r, r.montecarlo.as_ref()?)))
+        .collect();
+    let first = simulated.iter().find_map(|(_, mc)| mc.bootstrap.as_ref())?;
+    let na = || NOT_AVAILABLE.to_string();
+    // Always invested, as resampled with the first rule (each rule's
+    // simulation resamples it on its own days, so ranges differ slightly).
+    let mut rows = vec![McRow {
+        rule: lab::ALWAYS_INVESTED.to_string(),
+        cagr: range_text(&first.benchmark_cagr),
+        drawdown: range_text(&first.benchmark_max_drawdown),
+        beats_cagr: String::new(),
+        beats_sharpe: String::new(),
+        better_than: String::new(),
+    }];
+    let mut figures = Vec::new();
+    for (rule, mc) in &simulated {
+        let b = mc.bootstrap.as_ref();
+        rows.push(McRow {
+            rule: rule.name.clone(),
+            cagr: b.map_or_else(na, |b| range_text(&b.cagr)),
+            drawdown: b.map_or_else(na, |b| range_text(&b.max_drawdown)),
+            beats_cagr: b.map_or_else(na, |b| format_percent(b.beats_cagr, 0)),
+            beats_sharpe: b.map_or_else(na, |b| format_percent(b.beats_sharpe, 0)),
+            better_than: mc
+                .monkeys
+                .as_ref()
+                .map_or_else(na, |m| format_percent(m.better_than, 0)),
+        });
+        if let Some(b) = b {
+            let chart = charts::histogram(
+                &format!("mc-{}-{}", asset.id, anchor(&rule.name)),
+                &b.differences,
+                40,
+                0.0,
+                |v| format_signed_percent(v, 0),
+                &format!(
+                    "{}, {}: CAGR minus always invested in {} resampled histories",
+                    asset.name,
+                    rule.name,
+                    format_number(b.scenarios as f64, 0)
+                ),
+                &format!(
+                    "Bars right of the dashed line are histories where the rule had the higher CAGR: {} of them.",
+                    format_percent(b.beats_cagr, 0)
+                ),
+            );
+            figures.push(McFigure {
+                chart,
+                caption: format!(
+                    "{}: ahead of always invested in {} of the histories (CAGR difference, median {}).",
+                    rule.name,
+                    format_percent(b.beats_cagr, 0),
+                    format_signed_percent(
+                        lab::montecarlo::quantiles(&b.differences).map_or(0.0, |q| q.p50),
+                        1
+                    )
+                ),
+            });
+        }
+    }
+    Some(MonteCarloView { rows, figures })
+}
+
+/// One market's row of a markets × rules table: `cell` formats each rule.
+fn matrix_row(
+    asset: &AssetResults,
+    rule_names: &[String],
+    cell: impl Fn(&lab::montecarlo::MonteCarlo) -> Option<String>,
+) -> MatrixRow {
+    MatrixRow {
+        name: asset.name.clone(),
+        href: format!("{}.html#montecarlo-title", asset.id),
+        cells: rule_names
+            .iter()
+            .map(|name| {
+                asset
+                    .strategies()
+                    .find(|r| &r.name == name)
+                    .and_then(|r| r.montecarlo.as_ref())
+                    .and_then(&cell)
+                    .unwrap_or_else(|| NOT_AVAILABLE.to_string())
+            })
+            .collect(),
     }
 }
 
@@ -2050,7 +2215,9 @@ mod tests {
             .unwrap();
         results.overfitting = lab::overfitting::analyze(&asset).unwrap();
         assert!(results.overfitting.is_some());
-        vec![results]
+        let mut all = vec![results];
+        lab::montecarlo::simulate_all(std::slice::from_ref(&asset), &mut all, 30, 20);
+        all
     }
 
     fn build(dir_name: &str) -> PathBuf {
@@ -2142,6 +2309,8 @@ mod tests {
         assert!(html.contains("Does the thermometer carry information?"));
         assert!(html.contains(r#"<a href="mkt.html#overfitting-title">"#));
         assert!(html.contains("Probability of backtest overfitting (PBO)"));
+        assert!(html.contains(r#"id="montecarlo-help""#));
+        assert!(html.contains(r#"<a href="mkt.html#montecarlo-title">"#));
         assert!(html.contains("All days"));
         assert!(html.contains(r#"<a href="risk-parity.html">Risk parity</a>"#));
         assert!(html.contains(r#"href="../style.css""#));
@@ -2164,6 +2333,9 @@ mod tests {
         assert!(html.contains(r#"class="marker-up""#) || html.contains(r#"class="marker-down""#));
         assert!(html.contains("line-s4"), "one color per strategy");
         assert!(html.contains(r#"id="overfitting-title""#));
+        assert!(html.contains("Monte Carlo: other possible histories"));
+        assert!(html.contains(r#"class="bar-pos""#) || html.contains(r#"class="bar-neg""#));
+        assert!(html.contains("of the histories (CAGR difference, median"));
         assert!(html.contains("Probability of backtest overfitting:"));
         assert!(
             html.contains(r#"id="sensitivity-mkt-title""#)

@@ -214,6 +214,12 @@ svg .spark-dot { fill: var(--chart-line); }
 svg .heat-label { fill: var(--fg); font-size: 12px; font-family: system-ui, sans-serif; }
 svg .heat-value { fill: var(--fg); font-size: 13px; font-weight: 600; font-family: system-ui, sans-serif; }
 svg .heat-title { fill: var(--muted); font-size: 12px; font-weight: 600; }
+svg .bar-pos { fill: rgb(var(--heat-pos)); opacity: 0.75; }
+svg .bar-neg { fill: rgb(var(--heat-neg)); opacity: 0.75; }
+svg .split { stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.mc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 0.5rem 1.5rem; }
+.mc-grid figure { margin: 0; }
+.mc-grid figcaption { color: var(--muted); font-size: 0.85rem; }
 .chart.chart-grid { max-width: 460px; }
 svg .gauge-calm { fill: var(--regime-calm); }
 svg .gauge-normal { fill: var(--regime-normal); }

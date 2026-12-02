@@ -611,6 +611,88 @@ pub fn heatmap(
     out
 }
 
+/// Histogram of `values` in `bins` equal bins, with bars at or below
+/// `split` drawn as "negative" and the rest as "positive", and a vertical
+/// line at `split`. `label` formats the x axis (e.g. as percentages).
+pub fn histogram(
+    id: &str,
+    values: &[f64],
+    bins: usize,
+    split: f64,
+    label: impl Fn(f64) -> String,
+    title: &str,
+    description: &str,
+) -> String {
+    const H: f64 = 200.0;
+    const TOP: f64 = 10.0;
+    const BOTTOM: f64 = 28.0;
+    let finite: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
+    if finite.len() < 2 || bins == 0 {
+        return String::new();
+    }
+    let lo = finite
+        .iter()
+        .copied()
+        .fold(f64::INFINITY, f64::min)
+        .min(split);
+    let hi = finite
+        .iter()
+        .copied()
+        .fold(f64::NEG_INFINITY, f64::max)
+        .max(split);
+    if hi <= lo {
+        return String::new();
+    }
+    let width = (hi - lo) / bins as f64;
+    let mut counts = vec![0usize; bins];
+    for v in &finite {
+        let b = (((v - lo) / width) as usize).min(bins - 1);
+        counts[b] += 1;
+    }
+    let tallest = counts.iter().copied().max().unwrap_or(1).max(1) as f64;
+    let plot_w = WIDTH - 2.0 * MARGIN_RIGHT;
+    let x = |v: f64| MARGIN_RIGHT + plot_w * (v - lo) / (hi - lo);
+    let bar_w = plot_w / bins as f64;
+
+    let mut out = String::new();
+    open_svg(&mut out, id, WIDTH, H, title, description);
+    for (b, &count) in counts.iter().enumerate() {
+        if count == 0 {
+            continue;
+        }
+        let center = lo + width * (b as f64 + 0.5);
+        let height = (H - TOP - BOTTOM) * count as f64 / tallest;
+        let _ = write!(
+            out,
+            r#"<rect class="{}" x="{:.1}" y="{:.1}" width="{:.1}" height="{height:.1}"/>"#,
+            if center > split { "bar-pos" } else { "bar-neg" },
+            MARGIN_RIGHT + bar_w * b as f64 + 0.5,
+            H - BOTTOM - height,
+            (bar_w - 1.0).max(0.5)
+        );
+    }
+    let _ = write!(
+        out,
+        r#"<line class="split" x1="{sx:.1}" x2="{sx:.1}" y1="{TOP}" y2="{:.1}"/>"#,
+        H - BOTTOM,
+        sx = x(split)
+    );
+    for tick in nice_ticks(lo, hi, 5)
+        .into_iter()
+        .filter(|t| *t >= lo && *t <= hi)
+    {
+        let _ = write!(
+            out,
+            r#"<text class="axis-label" x="{:.1}" y="{:.1}" text-anchor="middle">{}</text>"#,
+            x(tick),
+            H - 8.0,
+            escape_xml(&label(tick))
+        );
+    }
+    out.push_str("</svg>");
+    out
+}
+
 /// A line of (x, y) points for [`xy_chart`].
 pub struct XyLine<'a> {
     pub points: &'a [(f64, f64)],
@@ -990,6 +1072,17 @@ mod tests {
         assert!(svg.contains("<title>Fast 5, Slow 50: 0.80</title>"));
         let empty = Grid { rows: &[], ..grid };
         assert!(grid_heatmap("g", &empty, "t", "d").is_empty());
+    }
+
+    #[test]
+    fn histogram_bars_and_split() {
+        let values: Vec<f64> = (0..100).map(|i| (i as f64 - 30.0) / 100.0).collect();
+        let svg = histogram("h", &values, 10, 0.0, |v| format!("{v:.1}"), "t", "d");
+        assert_eq!(svg.matches("<rect").count(), 10);
+        // 30 values at or below zero: three negative bins.
+        assert_eq!(svg.matches(r#"class="bar-neg""#).count(), 3);
+        assert!(svg.contains(r#"class="split""#));
+        assert!(histogram("h", &[1.0], 10, 0.0, |v| v.to_string(), "t", "d").is_empty());
     }
 
     #[test]

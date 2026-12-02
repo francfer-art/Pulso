@@ -41,6 +41,41 @@
       </details>
 {% endif %}    </section>
 
+{% endif %}{% if let Some(mc) = montecarlo %}    <section aria-labelledby="montecarlo-title">
+      <h2 id="montecarlo-title">Monte Carlo: other possible histories</h2>
+      <p class="note">{{ scenarios }} alternative histories built from blocks of real days (a stationary bootstrap), with each rule and always invested resampled on the same days, and {{ monkeys }} random rules with the same time in the market and number of trades as each real one. Ranges go from the 5th to the 95th percentile. <a href="index.html#montecarlo-help">How to read this</a>.</p>
+      <div class="table-scroll" role="region" aria-labelledby="montecarlo-title" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Rule</th>
+              <th scope="col" class="num">CAGR range</th>
+              <th scope="col" class="num">Max drawdown range</th>
+              <th scope="col" class="num"><abbr title="Share of resampled histories where the rule's CAGR beat always invested">Ahead (CAGR)</abbr></th>
+              <th scope="col" class="num"><abbr title="Share of resampled histories where the rule's Sharpe ratio beat always invested">Ahead (Sharpe)</abbr></th>
+              <th scope="col" class="num"><abbr title="Share of random rules with the same time in the market and number of trades whose Sharpe ratio was lower">Beats random rules</abbr></th>
+            </tr>
+          </thead>
+          <tbody>
+{% for row in mc.rows %}            <tr>
+              <th scope="row">{{ row.rule }}</th>
+              <td class="num">{{ row.cagr }}</td>
+              <td class="num">{{ row.drawdown }}</td>
+              <td class="num">{{ row.beats_cagr }}</td>
+              <td class="num">{{ row.beats_sharpe }}</td>
+              <td class="num">{{ row.better_than }}</td>
+            </tr>
+{% endfor %}          </tbody>
+        </table>
+      </div>
+      <div class="mc-grid">
+{% for f in mc.figures %}        <figure class="chart">
+          {{ f.chart|safe }}
+          <figcaption>{{ f.caption }}</figcaption>
+        </figure>
+{% endfor %}      </div>
+    </section>
+
 {% endif %}    <section aria-labelledby="activity-title">
       <h2 id="activity-title">Entries and exits</h2>
       <p class="note">Each rule's decisions over the last year: ▲ entered the market, ▼ left it (decided at that close, carried out at the next one).</p>

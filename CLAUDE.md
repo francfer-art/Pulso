@@ -204,6 +204,7 @@ src/
                  # clean (bad-print filter), rules (benchmarks), strategies (trait Strategy),
                  # portfolios (trait Portfolio, Panel), config (strategies.toml), stats (L2 statistics),
                  # positions (entries/exits, standing), regime_study, overfitting (L4),
+                 # random (SplitMix64), montecarlo (bootstrap, monkeys, threads),
                  # mod (comparisons, texts, tables)
 strategies.toml  # the lab's catalogue of rules and portfolios (textbook parameters)
 templates/       # askama templates (.html)
@@ -314,8 +315,8 @@ is luck or overfitting", with the academic tools for it, written by hand over `&
 - **Universe: core assets only** (indices, commodities, bonds, currency, Bitcoin). Single stocks are left out
   because they were picked today, knowing their past (survivorship bias); the site explains why.
 - **Default cost: 10 bps** per unit of turnover, configurable.
-- Still open (ask when the phase starts): own PRNG vs `rand` (L5), `std::thread` vs `rayon` (L5),
-  daily vs weekly recomputation (L7).
+- **Own PRNG** (SplitMix64) and **`std::thread`** by hand (decided Dec 2, 2026).
+- Still open (ask when the phase starts): daily vs weekly recomputation (L7).
 
 **Lab data notes** (checked Dec 1, 2026)
 - Yahoo indices (`^GSPC`, `^IBEX`...) are price indices: their `adjclose` has no dividends. Proxies: S&P 500
@@ -357,10 +358,16 @@ is luck or overfitting", with the academic tools for it, written by hand over `&
       (best variant each January on the expanding past, ≥ 5 years, stitched positions re-run with costs).
       Finding: walk-forward fell short of always invested on 9 of 11 markets; PBO 81% (Nikkei), 88% (silver);
       Bitcoin is the robust exception. On the site: an overview table and a section on each market page.
-- [ ] **L5 – Monte Carlo**: **stationary bootstrap** (Politis-Romano, random block lengths); distributions of
-      CAGR and max drawdown, confidence intervals, share of scenarios beating buy & hold; **"monkey"
-      benchmark** (thousands of random strategies with the same exposure). Seeded PRNG, parallel threads.
-      New chart: histogram.
+- [x] **L5 – Monte Carlo** (Dec 2, 2026): own SplitMix64 (`lab::random`, tested against the reference sequence;
+      FNV-1a seeds per market/rule, one stream per scenario) and `lab::montecarlo`: stationary bootstrap
+      (Politis-Romano, mean block 20 sessions) of each rule and always invested on the same days, 2,000
+      histories → 5-95% ranges of CAGR and max drawdown, share of histories ahead (CAGR and Sharpe);
+      "monkeys": 1,000 random all-in/all-out rules (two-state chain with the same exposure and number of
+      changes) through the engine with costs → share beaten (not for the continuous volatility target).
+      Parallel with `std::thread::scope` + an `AtomicUsize` job counter; a test checks parallel = sequential.
+      About 110,000 simulations in ~2.5 s on 8 threads (`pulso build` ~3.6 s). New chart: `charts::histogram`.
+      Finding: on the S&P 500 the 200-day filter beat 92% of random rules but was ahead of always invested
+      in only 12% of the histories; Bitcoin's trend rules beat 95-100% of random rules.
 - [ ] **L6 – "Quant analysis" web section**: polish the section that already exists as a preview
       (`quant/index.html`, built by `pulso build` since Dec 1, 2026, linked from the nav with a "Preview" tag):
       one page per strategy, drawdowns, Monte Carlo histogram, sensitivity map, overfitting statistics,
@@ -389,20 +396,20 @@ go through all remaining phases without stopping; commits are made by the author
 - `build`: metrics → regime → summary (refuses to publish forbidden words) → correlations →
   `data/snapshots/<date>.json` → site in `public/` (home, methodology, one page per asset, quant analysis
   preview, 404, sitemap, robots, OG image). Prints returns/risk tables and the summary in the terminal.
-- Tests: 211, all offline. fmt/clippy clean.
+- Tests: 224, all offline. fmt/clippy clean.
 - Nov 30, 2026: 33 assets (stocks from the US, Europe and Asia, more commodities and crypto), home table
   grouped by section, currency shown next to prices, `core` flag for the global picture, split detection.
 - Phase 7 pending verification: first push must show green CI and a green "Deploy site"; then run the
   workflow by hand (Actions → Deploy site → Run workflow) to check the update + data commit path.
 - Cloudflare: documented in `docs/deploy.md`; needs a custom domain (author's decision), then the `SITE_URL`
   variable and optional `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ZONE_ID` secrets.
-- Strategy lab: **L1 to L4 complete** (Dec 2, 2026). `pulso lab` prints every market and portfolio
-  (results, risk-adjusted statistics, overfitting checks, regime study, portfolio weights, decisions of the last 30 days); the
-  whole lab runs in under a second. Site: `quant/index.html` (where each rule stands, recent decisions,
+- Strategy lab: **L1 to L5 complete** (Dec 2, 2026). `pulso lab` prints every market and portfolio
+  (results, risk-adjusted statistics, overfitting checks, Monte Carlo, regime study, portfolio weights, decisions of the last 30 days); the
+  whole lab runs in about 3.5 s, mostly the parallel Monte Carlo. Site: `quant/index.html` (where each rule stands, recent decisions,
   portfolios, regime study, the rules, what the numbers mean), `quant/<market>.html` (growth of every rule,
   both tables, per rule: position, stays, 1-year chart with ▲/▼ or the weight for continuous rules, latest
   decisions) and `quant/<portfolio>.html` (growth vs equal weight, tables, current weights). Shared tables
   in `templates/quant_tables.html`. The benchmark is labelled "Always invested", not "Buy & hold", because
   "buy" is a forbidden word on the site. The nav shows "Quant analysis · Preview" (`.nav-preview`) until L6.
-  Next: L5 (Monte Carlo); ask the author about the open decisions (PRNG, threads) first.
+  Next: L6 (polish the Quant analysis section and remove the "Preview" tag).
 - Cloudflare + custom domain: postponed by the author.

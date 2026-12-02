@@ -4,7 +4,7 @@
     <section class="intro prose">
       <h1>Quant analysis <span class="soon-tag">Preview</span></h1>
       <p class="lead">How simple, well-known rules would have behaved in the past, measured with an honest backtest: trading costs included, no hindsight, dividends and interest counted. And where each rule stands at the latest close.</p>
-      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> The entries and exits below show what mechanical rules did and where they stand; they are a description, not advice. Early preview: the Sharpe intervals and the overfitting checks below measure how much of each result could be luck; Monte Carlo simulations are on the way.</p>
+      <p class="alert"><strong>Hypothetical backtests. Past results do not predict future results.</strong> The entries and exits below show what mechanical rules did and where they stand; they are a description, not advice. Early preview: the Sharpe intervals, the overfitting checks and the Monte Carlo simulations below measure how much of each result could be luck.</p>
     </section>
 
     <section aria-labelledby="stands-title">
@@ -99,6 +99,32 @@
         </table>
       </div>
       <p class="note">Walk-forward in green when choosing with the past beat simply staying invested over the same years, in red when it did not.</p>
+    </section>
+
+{% endif %}{% if !mc_beats.is_empty() %}    <section aria-labelledby="montecarlo-title">
+      <h2 id="montecarlo-title">Monte Carlo: other possible histories</h2>
+      <p class="note">For each rule, {{ scenarios }} alternative histories glued together from blocks of real days. Share of them where the rule ended with a higher CAGR than always invested. <a href="#montecarlo-help">How to read this</a>.</p>
+      <div class="table-scroll" role="region" aria-label="Share of resampled histories ahead of always invested" tabindex="0">
+        <table class="standings">
+          <thead>
+            <tr><th scope="col">Market</th>{% for name in rule_names %}<th scope="col" class="num">{{ name }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody>
+{% for row in mc_beats %}            <tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th>{% for cell in row.cells %}<td class="num">{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}          </tbody>
+        </table>
+      </div>
+      <p class="note">And the share of {{ monkeys }} random rules, with the same time in the market and number of trades, whose Sharpe ratio each rule beat: around 50% means its timing added nothing that chance could not. Not computed for the volatility target, which is always partly invested.</p>
+      <div class="table-scroll" role="region" aria-label="Share of random rules beaten" tabindex="0">
+        <table class="standings">
+          <thead>
+            <tr><th scope="col">Market</th>{% for name in rule_names %}<th scope="col" class="num">{{ name }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody>
+{% for row in mc_random %}            <tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th>{% for cell in row.cells %}<td class="num">{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}          </tbody>
+        </table>
+      </div>
     </section>
 
 {% endif %}{% if !portfolios.is_empty() %}    <section aria-labelledby="portfolios-title">
@@ -222,6 +248,15 @@
         <li><strong>Probability of backtest overfitting (PBO)</strong>: the history is cut into 16 blocks; for each of the 12,870 ways of picking 8 of them as one half, the best variant of that half is ranked in the other half. PBO is the share of splits where it lands in the bottom half (Bailey, Borwein, López de Prado and Zhu). Around 50% means picking the best carries no information; near 0% means the winner keeps winning.</li>
         <li><strong>Walk-forward</strong>: every January, the variant with the best Sharpe ratio on all the years so far is chosen and held for the year, after at least {{ walk_forward_years }} years of history. Only past data is used, and switching variants pays its costs. It answers the practical question: would searching for the best parameter have helped?</li>
         <li><strong>Sensitivity maps</strong> (on each market's page): the Sharpe ratio of every variant. A good parameter surrounded by good neighbours is more believable than an isolated peak.</li>
+      </ul>
+      <h3 id="montecarlo-help">Monte Carlo</h3>
+      <p>A backtest shows one history. Monte Carlo asks how the same rules would have fared in other histories that look like it, and how they compare with chance.</p>
+      <ul>
+        <li><strong>Stationary bootstrap</strong> (Politis and Romano): a new history of the same length is built by taking runs of consecutive real days from random places, each run {{ mean_block }} sessions long on average (the length is random, which keeps the statistics stable). Runs preserve the short-term behaviour of markets, such as calm and stormy weeks. The rule and always invested are resampled on the same days, so every history is a fair comparison. {{ scenarios }} histories per rule and market.</li>
+        <li><strong>Ranges</strong>: from the 5th to the 95th percentile of the {{ scenarios }} results. Nine histories out of ten fell inside.</li>
+        <li><strong>Ahead (CAGR or Sharpe)</strong>: the share of histories where the rule beat always invested.</li>
+        <li><strong>Random rules</strong> ("monkeys"): {{ monkeys }} rules that enter and leave the market at random, with the same time in the market and about the same number of trades as the real rule, run with the same costs. If the real rule's Sharpe ratio does not beat most of them, its timing added nothing that chance could not.</li>
+        <li>Every simulation uses a fixed seed (a SplitMix64 generator), so the numbers can be reproduced exactly.</li>
       </ul>
     </section>
 {% endblock %}

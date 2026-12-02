@@ -241,6 +241,8 @@ struct LabRun {
     portfolios: Vec<lab::PortfolioResults>,
     /// What followed each of the thermometer's regimes.
     study: Option<lab::regime_study::RegimeStudy>,
+    /// Threads and seconds the Monte Carlo simulations took.
+    simulation: (usize, f64),
 }
 
 /// The lab market whose next-month returns are measured after each regime.
@@ -290,6 +292,14 @@ fn lab_results(config: &Config, cli: &Cli) -> anyhow::Result<LabRun> {
             run.assets.push(result);
         }
     }
+    let clock = std::time::Instant::now();
+    let threads = lab::montecarlo::simulate_all(
+        &markets,
+        &mut run.assets,
+        lab::montecarlo::SCENARIOS,
+        lab::montecarlo::MONKEYS,
+    );
+    run.simulation = (threads, clock.elapsed().as_secs_f64());
     for spec in &catalogue.portfolios {
         let rule = spec.build();
         // The markets in the rule's order; skip the rule if one is missing.
@@ -381,6 +391,15 @@ fn run_lab(config: &Config, cli: &Cli) -> anyhow::Result<()> {
         lab::overfitting::search_space().len()
     );
     print!("{}", lab::overfitting_table(results));
+    println!(
+        "\nMonte Carlo: {} resampled histories (blocks of {} sessions on average) and {} random rules per rule and market, on {} threads in {:.1} s:\n",
+        format::format_number(lab::montecarlo::SCENARIOS as f64, 0),
+        lab::montecarlo::MEAN_BLOCK,
+        format::format_number(lab::montecarlo::MONKEYS as f64, 0),
+        run.simulation.0,
+        run.simulation.1
+    );
+    print!("{}", lab::montecarlo_table(results));
     if let Some(study) = &run.study {
         println!(
             "\nWhat followed each regime of the thermometer ({}, next {} sessions, {} to {}):\n",
