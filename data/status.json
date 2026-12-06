@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-05T22:31:04.450848250Z",
+  "updated_at": "2026-12-06T22:31:09.128413491Z",
   "source": "Yahoo Finance",
   "assets": {
     "apple": {
@@ -14,7 +14,7 @@
     },
     "bitcoin": {
       "ok": true,
-      "last_date": "2026-12-05",
+      "last_date": "2026-12-06",
       "error": null
     },
     "blackrock": {
@@ -24,7 +24,7 @@
     },
     "bnb": {
       "ok": true,
-      "last_date": "2026-12-05",
+      "last_date": "2026-12-06",
       "error": null
     },
     "bnp": {
@@ -34,7 +34,7 @@
     },
     "cardano": {
       "ok": true,
-      "last_date": "2026-12-05",
+      "last_date": "2026-12-06",
       "error": null
     },
     "copper": {
@@ -49,7 +49,7 @@
     },
     "ethereum": {
       "ok": true,
-      "last_date": "2026-12-05",
+      "last_date": "2026-12-06",
       "error": null
     },
     "eurostoxx50": {
@@ -59,7 +59,7 @@
     },
     "eurusd": {
       "ok": true,
-      "last_date": "2026-12-04",
+      "last_date": "2026-12-07",
       "error": null
     },
     "gold": {
@@ -171,7 +171,7 @@
   "lab": {
     "bitcoin": {
       "ok": true,
-      "last_date": "2026-12-05",
+      "last_date": "2026-12-06",
       "error": null
     },
     "cash_yield": {
