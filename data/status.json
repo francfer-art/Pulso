@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-08T07:49:13.125766030Z",
+  "updated_at": "2026-12-08T12:13:19.693169855Z",
   "source": "Yahoo Finance",
   "assets": {
     "apple": {
@@ -9,7 +9,7 @@
     },
     "asml": {
       "ok": true,
-      "last_date": "2026-12-07",
+      "last_date": "2026-12-08",
       "error": null
     },
     "bitcoin": {
@@ -29,7 +29,7 @@
     },
     "bnp": {
       "ok": true,
-      "last_date": "2026-12-07",
+      "last_date": "2026-12-08",
       "error": null
     },
     "cardano": {
@@ -54,7 +54,7 @@
     },
     "eurostoxx50": {
       "ok": true,
-      "last_date": "2026-12-07",
+      "last_date": "2026-12-08",
       "error": null
     },
     "eurusd": {
@@ -74,7 +74,7 @@
     },
     "ibex35": {
       "ok": true,
-      "last_date": "2026-12-07",
+      "last_date": "2026-12-08",
       "error": null
     },
     "icbc": {
@@ -84,7 +84,7 @@
     },
     "ing": {
       "ok": true,
-      "last_date": "2026-12-07",
+      "last_date": "2026-12-08",
       "error": null
     },
     "jpmorgan": {
@@ -129,12 +129,12 @@
     },
     "santander": {
       "ok": true,
-      "last_date": "2026-12-07",
+      "last_date": "2026-12-08",
       "error": null
     },
     "sap": {
       "ok": true,
-      "last_date": "2026-12-07",
+      "last_date": "2026-12-08",
       "error": null
     },
     "silver": {
@@ -164,7 +164,7 @@
     },
     "vix": {
       "ok": true,
-      "last_date": "2026-12-07",
+      "last_date": "2026-12-08",
       "error": null
     }
   },
@@ -186,7 +186,7 @@
     },
     "eurostoxx50": {
       "ok": true,
-      "last_date": "2026-12-04",
+      "last_date": "2026-12-08",
       "error": null
     },
     "gold": {
@@ -196,7 +196,7 @@
     },
     "ibex35": {
       "ok": true,
-      "last_date": "2026-12-04",
+      "last_date": "2026-12-08",
       "error": null
     },
     "nasdaq100": {
