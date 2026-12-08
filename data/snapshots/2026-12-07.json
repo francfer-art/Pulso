@@ -10,7 +10,7 @@
       "points": 2
     },
     "volatility": {
-      "value": 90.34637964774952,
+      "value": 90.22309197651663,
       "points": 3
     },
     "vix": {
@@ -20,11 +20,11 @@
   },
   "summary": [
     "The overall regime moved from Tense to Stressed since the previous update.",
-    "Volatility is in the top 10% of the last 10 years for 6 of 12 assets, highest for Nikkei 225 (98th percentile).",
+    "Volatility is in the top 10% of the last 10 years for 6 of 12 assets, highest for Nasdaq 100 (97th percentile).",
     "Overall, the market regime is Stressed: 2 of 6 risk assets are above their 200-session average, the median volatility percentile is 90 and the VIX is at its 81st percentile.",
-    "The deepest drawdown belongs to Bitcoin, 61.7% below its all-time high.",
+    "The deepest drawdown belongs to Bitcoin, 61.9% below its all-time high.",
     "Closest to its all-time high: IBEX 35, 3.5% below it.",
-    "Over the last month, IBEX 35 had the strongest return (+0.7%) and Bitcoin the weakest (-36.9%)."
+    "Over the last month, Nikkei 225 had the strongest return (+4.5%) and Bitcoin the weakest (-36.2%)."
   ],
   "assets": [
     {
@@ -66,29 +66,29 @@
       "kind": "index",
       "core": true,
       "last_date": "2026-12-07",
-      "last_close": 26454.18359375,
+      "last_close": 26454.1796875,
       "stale": false,
       "returns": {
-        "day": -0.016404559331437474,
-        "week": -0.022584015875879437,
-        "month": -0.019852050184982484,
-        "ytd": 0.04769667950528489,
-        "year": 0.02966414861114175
+        "day": -0.016404704570079143,
+        "week": -0.02258416020205667,
+        "month": -0.01985219491456436,
+        "ytd": 0.04769652480139297,
+        "year": 0.02966399656995078
       },
-      "vol_short": 0.4226279137768181,
-      "vol_long": 0.32057917744642783,
+      "vol_short": 0.4226279857800462,
+      "vol_long": 0.32057920656087086,
       "vol_percentile": 96.86507936507937,
-      "sma_short": 28619.814296875,
-      "sma_long": 28169.0369921875,
-      "sma_long_slope": 0.006616139537692023,
+      "sma_short": 28619.81421875,
+      "sma_long": 28169.03697265625,
+      "sma_long_slope": 0.006616138839745878,
       "trend": "sideways",
       "drawdown": {
-        "current": -0.15277399430497252,
+        "current": -0.15277411940717323,
         "max": -0.8289721157242125,
         "peak_date": "2026-10-06",
         "days_since_peak": 62
       },
-      "move_z": -1.1163248926364322,
+      "move_z": -1.1163348582707824,
       "level_percentile": null
     },
     {
@@ -161,30 +161,30 @@
       "ticker": "^N225",
       "kind": "index",
       "core": true,
-      "last_date": "2026-12-04",
-      "last_close": 59944.73046875,
+      "last_date": "2026-12-08",
+      "last_close": 60012.328125,
       "stale": false,
       "returns": {
-        "day": -0.027027604508051972,
-        "week": 0.021011714935764703,
-        "month": -0.03608213393613646,
-        "ytd": 0.19080947817812288,
-        "year": 0.17473220346871643
+        "day": 0.006523764411756616,
+        "week": -0.005691634342103069,
+        "month": 0.044878017528172665,
+        "ytd": 0.19215231397262356,
+        "year": 0.18643781667076875
       },
-      "vol_short": 0.41889291719370264,
-      "vol_long": 0.3148311017388721,
-      "vol_percentile": 97.53968253968254,
-      "sma_short": 63140.006171875,
-      "sma_long": 62521.716484375,
-      "sma_long_slope": 0.009445884040414798,
+      "vol_short": 0.34515678800774774,
+      "vol_long": 0.31062056599510784,
+      "vol_percentile": 94.48412698412699,
+      "sma_short": 62922.061171875,
+      "sma_long": 62549.82251953125,
+      "sma_long_slope": 0.009026359927487793,
       "trend": "sideways",
       "drawdown": {
-        "current": -0.1716490379030653,
+        "current": -0.1707149343855029,
         "max": -0.8187120117786134,
         "peak_date": "2026-06-25",
-        "days_since_peak": 162
+        "days_since_peak": 166
       },
-      "move_z": -1.4378616801301638,
+      "move_z": 0.34091135970185504,
       "level_percentile": null
     },
     {
@@ -193,30 +193,30 @@
       "ticker": "GC=F",
       "kind": "commodity",
       "core": true,
-      "last_date": "2026-12-07",
-      "last_close": 3805.699951171875,
+      "last_date": "2026-12-08",
+      "last_close": 3804.5,
       "stale": false,
       "returns": {
-        "day": 0.0059207311222087,
-        "week": 0.03816353878561185,
-        "month": -0.06606296047101423,
-        "ytd": -0.12333282680430158,
-        "year": -0.10306388141129508
+        "day": 0.005205017680649959,
+        "week": 0.048736127906888305,
+        "month": -0.066357434249667,
+        "ytd": -0.12360924318376332,
+        "year": -0.09796812864312299
       },
-      "vol_short": 0.34036436266932424,
-      "vol_long": 0.25599127935101584,
-      "vol_percentile": 96.86507936507937,
-      "sma_short": 3973.3999853515625,
-      "sma_long": 4377.402998046875,
-      "sma_long_slope": -0.02756694944308835,
+      "vol_short": 0.33694707752543857,
+      "vol_long": 0.25500926786439704,
+      "vol_percentile": 96.42857142857143,
+      "sma_short": 3965.7039892578123,
+      "sma_long": 4370.192998046875,
+      "sma_long_slope": -0.028234759201297477,
       "trend": "down",
       "drawdown": {
-        "current": -0.2844276434544246,
+        "current": -0.2846532660465404,
         "max": -0.44363844125895235,
         "peak_date": "2026-01-29",
-        "days_since_peak": 312
+        "days_since_peak": 313
       },
-      "move_z": 0.3193300229272852,
+      "move_z": 0.280841445726862,
       "level_percentile": null
     },
     {
@@ -225,30 +225,30 @@
       "ticker": "SI=F",
       "kind": "commodity",
       "core": true,
-      "last_date": "2026-12-07",
-      "last_close": 45.45000076293945,
+      "last_date": "2026-12-08",
+      "last_close": 45.869998931884766,
       "stale": false,
       "returns": {
-        "day": -0.005100319618582039,
-        "week": 0.05899626120908441,
-        "month": -0.12263769412407177,
-        "ytd": -0.35195484326312765,
-        "year": -0.22203964132626508
+        "day": 0.02769189613979184,
+        "week": 0.07177902173222273,
+        "month": -0.1145300911365269,
+        "ytd": -0.34596633336973937,
+        "year": -0.20611295687204723
       },
-      "vol_short": 0.6022700564096736,
-      "vol_long": 0.45801555432246577,
-      "vol_percentile": 95.23809523809524,
-      "sma_short": 52.12679985046387,
-      "sma_long": 65.74566480636597,
-      "sma_long_slope": -0.058791206358175474,
+      "vol_short": 0.612912335758365,
+      "vol_long": 0.46395587530292354,
+      "vol_percentile": 95.5952380952381,
+      "sma_short": 51.803479766845705,
+      "sma_long": 65.53831977844239,
+      "sma_long_slope": -0.05850038868276752,
       "trend": "down",
       "drawdown": {
-        "current": -0.6050573510620623,
+        "current": -0.6014077319947817,
         "max": -0.7584595804147046,
         "peak_date": "2026-01-26",
-        "days_since_peak": 315
+        "days_since_peak": 316
       },
-      "move_z": -0.11597184832043339,
+      "move_z": 0.6194020078590138,
       "level_percentile": null
     },
     {
@@ -257,30 +257,30 @@
       "ticker": "BZ=F",
       "kind": "commodity",
       "core": true,
-      "last_date": "2026-12-07",
-      "last_close": 89.44000244140625,
+      "last_date": "2026-12-08",
+      "last_close": 89.91999816894531,
       "stale": false,
       "returns": {
-        "day": -0.02390041337614479,
-        "week": -0.06502196302096575,
-        "month": -0.09031730350875333,
-        "ytd": 0.4698439553691065,
-        "year": 0.40298043045343146
+        "day": 0.0003337276615926754,
+        "week": -0.05137675598212055,
+        "month": -0.08543532904751527,
+        "ytd": 0.4777321351484898,
+        "year": 0.43895016408569765
       },
-      "vol_short": 0.37662802335332213,
-      "vol_long": 0.45513041211951116,
-      "vol_percentile": 69.84126984126983,
-      "sma_short": 101.11179992675781,
-      "sma_long": 95.79274993896485,
-      "sma_long_slope": 0.026244053672225265,
+      "vol_short": 0.3101300995781081,
+      "vol_long": 0.4535009027067715,
+      "vol_percentile": 54.523809523809526,
+      "sma_short": 100.81359985351563,
+      "sma_long": 95.88714992523194,
+      "sma_long_slope": 0.025788834496810686,
       "trend": "sideways",
       "drawdown": {
-        "current": -0.38773274014025594,
+        "current": -0.38444689867309745,
         "max": -0.8676752486212199,
         "peak_date": "2008-07-03",
-        "days_since_peak": 6731
+        "days_since_peak": 6732
       },
-      "move_z": -0.666167689516538,
+      "move_z": 0.009183702437932926,
       "level_percentile": null
     },
     {
@@ -289,30 +289,30 @@
       "ticker": "HG=F",
       "kind": "commodity",
       "core": true,
-      "last_date": "2026-12-07",
-      "last_close": 5.576499938964844,
+      "last_date": "2026-12-08",
+      "last_close": 5.619999885559082,
       "stale": false,
       "returns": {
-        "day": -0.00026893683779860567,
-        "week": 0.02096302600063349,
-        "month": -0.10316822175550766,
-        "ytd": -0.009502695273281847,
-        "year": 0.03613897632577023
+        "day": 0.027610171270774142,
+        "week": 0.021075525926503413,
+        "month": -0.09617241168025592,
+        "ytd": -0.0017762395521423446,
+        "year": 0.04762789404464218
       },
-      "vol_short": 0.34954884719035345,
-      "vol_long": 0.26203702466473866,
-      "vol_percentile": 93.17460317460318,
-      "sma_short": 6.213720006942749,
-      "sma_long": 6.208597500324249,
-      "sma_long_slope": -0.0019258649866047417,
+      "vol_short": 0.3627477841418797,
+      "vol_long": 0.2683809776702764,
+      "vol_percentile": 94.12698412698413,
+      "sma_short": 6.1926500034332275,
+      "sma_long": 6.207295000553131,
+      "sma_long_slope": -0.002470001562662638,
       "trend": "down",
       "drawdown": {
-        "current": -0.18034838022553168,
+        "current": -0.17395462032661402,
         "max": -0.6940527324027203,
         "peak_date": "2026-09-09",
-        "days_since_peak": 89
+        "days_since_peak": 90
       },
-      "move_z": -0.01497986476084233,
+      "move_z": 1.5132457904119418,
       "level_percentile": null
     },
     {
@@ -354,29 +354,29 @@
       "kind": "currency",
       "core": true,
       "last_date": "2026-12-08",
-      "last_close": 1.087311029434204,
+      "last_close": 1.0866022109985352,
       "stale": false,
       "returns": {
-        "day": 0.004131779672912339,
-        "week": -0.00090259173081364,
-        "month": -0.03162996882772562,
-        "ytd": -0.07441561553114195,
-        "year": -0.06590200775705701
+        "day": 0.004107385560853327,
+        "week": -0.001553903676374202,
+        "month": -0.032261249585542884,
+        "ytd": -0.0750190043110941,
+        "year": -0.06651094656085788
       },
-      "vol_short": 0.048154465279402085,
-      "vol_long": 0.048154734205639274,
-      "vol_percentile": 19.285714285714285,
-      "sma_short": 1.110994884967804,
-      "sma_long": 1.1452369385957717,
-      "sma_long_slope": -0.00748606802840579,
+      "vol_short": 0.04764841271783102,
+      "vol_long": 0.048026444659338724,
+      "vol_percentile": 18.928571428571427,
+      "sma_short": 1.110967116355896,
+      "sma_long": 1.1452299964427948,
+      "sma_long_slope": -0.00749208441096838,
       "trend": "down",
       "drawdown": {
-        "current": -0.3199196104174211,
+        "current": -0.3203629550583045,
         "max": -0.39978703650129654,
         "peak_date": "2008-04-22",
         "days_since_peak": 6804
       },
-      "move_z": 1.175467508072163,
+      "move_z": 1.1688791023585303,
       "level_percentile": null
     },
     {
@@ -764,30 +764,30 @@
       "ticker": "8306.T",
       "kind": "stock",
       "core": false,
-      "last_date": "2026-12-07",
-      "last_close": 3228.0,
+      "last_date": "2026-12-08",
+      "last_close": 3257.0,
       "stale": false,
       "returns": {
-        "day": -0.013145826964231166,
-        "week": -0.005851555281798593,
-        "month": 0.001240694789081953,
-        "ytd": 0.2948255114320095,
-        "year": 0.27614152994662966
+        "day": 0.008983890954151086,
+        "week": -0.005192425167990233,
+        "month": 0.010235732009925558,
+        "ytd": 0.30645808263136787,
+        "year": 0.30358214928957383
       },
-      "vol_short": 0.3982953629620836,
-      "vol_long": 0.36629558877742774,
-      "vol_percentile": 92.02380952380952,
-      "sma_short": 3404.76,
-      "sma_long": 3231.6275,
-      "sma_long_slope": 0.013363070856573955,
-      "trend": "sideways",
+      "vol_short": 0.3665271614091498,
+      "vol_long": 0.3652952201863785,
+      "vol_percentile": 88.96825396825396,
+      "sma_short": 3398.44,
+      "sma_long": 3232.7425,
+      "sma_long_slope": 0.012785358086363052,
+      "trend": "up",
       "drawdown": {
-        "current": -0.1503027112398,
+        "current": -0.14266912345354044,
         "max": -0.8341968911917098,
         "peak_date": "2026-07-27",
-        "days_since_peak": 133
+        "days_since_peak": 134
       },
-      "move_z": -0.6272845777767845,
+      "move_z": 0.42420712432055036,
       "level_percentile": null
     },
     {
@@ -796,30 +796,30 @@
       "ticker": "1398.HK",
       "kind": "stock",
       "core": false,
-      "last_date": "2026-12-07",
-      "last_close": 7.614999771118164,
+      "last_date": "2026-12-08",
+      "last_close": 7.574999809265137,
       "stale": false,
       "returns": {
-        "day": -0.020578819586716146,
-        "week": -0.009752963009652227,
-        "month": -0.042138370589211216,
-        "ytd": 0.22035257218504833,
-        "year": 0.20300155812004728
+        "day": -0.005252785693407036,
+        "week": -0.028846202047147496,
+        "month": -0.04716981245244378,
+        "ytd": 0.21394232165296212,
+        "year": 0.239770809122402
       },
-      "vol_short": 0.20990175875885325,
-      "vol_long": 0.21535580647319708,
-      "vol_percentile": 54.6031746031746,
-      "sma_short": 7.70630000114441,
-      "sma_long": 7.157624990940094,
-      "sma_long_slope": 0.02014238335958929,
+      "vol_short": 0.2098275735123712,
+      "vol_long": 0.2156272545156856,
+      "vol_percentile": 54.523809523809526,
+      "sma_short": 7.7075,
+      "sma_long": 7.163449990749359,
+      "sma_long_slope": 0.019780768005006832,
       "trend": "up",
       "drawdown": {
-        "current": -0.05871450834494485,
+        "current": -0.06365887930892211,
         "max": -0.6231493668349033,
         "peak_date": "2026-11-16",
-        "days_since_peak": 21
+        "days_since_peak": 22
       },
-      "move_z": -1.5387512364682427,
+      "move_z": -0.38781457889379256,
       "level_percentile": null
     },
     {
@@ -828,30 +828,30 @@
       "ticker": "D05.SI",
       "kind": "stock",
       "core": false,
-      "last_date": "2026-12-07",
-      "last_close": 65.80000305175781,
+      "last_date": "2026-12-08",
+      "last_close": 65.08999633789062,
       "stale": false,
       "returns": {
-        "day": -0.0134931624836917,
-        "week": -0.006042204152926223,
-        "month": -0.056224872350995936,
-        "ytd": 0.16749471858012033,
-        "year": 0.21491881900184118
+        "day": -0.010790375090236726,
+        "week": -0.02267270526766174,
+        "month": -0.06640855997916473,
+        "ytd": 0.1548970126507705,
+        "year": 0.20604029767784815
       },
-      "vol_short": 0.1665350840517412,
-      "vol_long": 0.16159089414580136,
-      "vol_percentile": 57.06349206349206,
-      "sma_short": 71.91899978637696,
-      "sma_long": 67.2053501701355,
-      "sma_long_slope": 0.013698165278219987,
+      "vol_short": 0.1563232366618144,
+      "vol_long": 0.16208248085399574,
+      "vol_percentile": 47.38095238095238,
+      "sma_short": 71.66079971313476,
+      "sma_long": 67.24085014343262,
+      "sma_long_slope": 0.01333947155366988,
       "trend": "sideways",
       "drawdown": {
-        "current": -0.1633820499023505,
+        "current": -0.17240947139112917,
         "max": -0.7637362612026523,
         "peak_date": "2026-09-04",
-        "days_since_peak": 94
+        "days_since_peak": 95
       },
-      "move_z": -1.370542143605132,
+      "move_z": -1.0904135299848958,
       "level_percentile": null
     },
     {
@@ -860,30 +860,30 @@
       "ticker": "2330.TW",
       "kind": "stock",
       "core": false,
-      "last_date": "2026-12-07",
-      "last_close": 2140.0,
+      "last_date": "2026-12-08",
+      "last_close": 2130.0,
       "stale": false,
       "returns": {
-        "day": -0.053097345132743334,
-        "week": -0.06140350877192979,
-        "month": 0.0023419203747072626,
-        "ytd": 0.38064516129032255,
-        "year": 0.46575342465753433
+        "day": -0.004672897196261627,
+        "week": -0.06578947368421051,
+        "month": -0.0023419203747072626,
+        "ytd": 0.37419354838709684,
+        "year": 0.4247491638795986
       },
-      "vol_short": 0.5995011242810291,
-      "vol_long": 0.395089632312973,
-      "vol_percentile": 98.65079365079364,
-      "sma_short": 2341.7,
-      "sma_long": 2253.975,
-      "sma_long_slope": 0.021006975901431524,
+      "vol_short": 0.5926036896289145,
+      "vol_long": 0.395116715921133,
+      "vol_percentile": 98.41269841269842,
+      "sma_short": 2334.3,
+      "sma_long": 2255.725,
+      "sma_long_slope": 0.02040147017246241,
       "trend": "sideways",
       "drawdown": {
-        "current": -0.17214700193423593,
+        "current": -0.17601547388781436,
         "max": -0.6795674501450881,
         "peak_date": "2026-10-07",
-        "days_since_peak": 61
+        "days_since_peak": 62
       },
-      "move_z": -2.4714855908614304,
+      "move_z": -0.21168787921636226,
       "level_percentile": null
     },
     {
@@ -892,30 +892,30 @@
       "ticker": "005930.KS",
       "kind": "stock",
       "core": false,
-      "last_date": "2026-12-07",
-      "last_close": 185500.0,
+      "last_date": "2026-12-08",
+      "last_close": 187000.0,
       "stale": false,
       "returns": {
-        "day": -0.017478813559322015,
-        "week": -0.03234220135628585,
-        "month": -0.016958134605193464,
-        "ytd": 0.5471226021684736,
-        "year": 0.7112546125461254
+        "day": 0.008086253369272267,
+        "week": -0.03209109730848858,
+        "month": -0.009009009009009028,
+        "ytd": 0.5596330275229358,
+        "year": 0.7077625570776256
       },
-      "vol_short": 0.7327235615484594,
-      "vol_long": 0.6546306001924254,
-      "vol_percentile": 95.43650793650794,
-      "sma_short": 217580.0,
-      "sma_long": 242940.75,
-      "sma_long_slope": 0.014842029301833426,
+      "vol_short": 0.7121423979556488,
+      "vol_long": 0.6551655736451447,
+      "vol_percentile": 95.11904761904762,
+      "sma_short": 215610.0,
+      "sma_long": 243036.75,
+      "sma_long_slope": 0.014001958855686114,
       "trend": "sideways",
       "drawdown": {
-        "current": -0.48827586206896556,
+        "current": -0.48413793103448277,
         "max": -0.6481958762886597,
         "peak_date": "2026-06-18",
-        "days_since_peak": 172
+        "days_since_peak": 173
       },
-      "move_z": -0.3575662411906662,
+      "move_z": 0.16333438307341666,
       "level_percentile": null
     },
     {
@@ -924,30 +924,30 @@
       "ticker": "0700.HK",
       "kind": "stock",
       "core": false,
-      "last_date": "2026-12-07",
-      "last_close": 339.20001220703125,
+      "last_date": "2026-12-08",
+      "last_close": 350.0,
       "stale": false,
       "returns": {
-        "day": 0.0143541220040595,
-        "week": -0.055679285412921,
-        "month": -0.19199613608775679,
-        "ytd": -0.4337228510734036,
-        "year": -0.4439344062179815
+        "day": 0.03183958550796562,
+        "week": 0.0,
+        "month": -0.16626962797195632,
+        "ytd": -0.41569282136894825,
+        "year": -0.42148760330578516
       },
-      "vol_short": 0.3564413859696304,
-      "vol_long": 0.35216596784721244,
-      "vol_percentile": 67.77777777777777,
-      "sma_short": 391.2239990234375,
-      "sma_long": 450.8085003662109,
-      "sma_long_slope": -0.04740688488694145,
+      "vol_short": 0.38530940052313184,
+      "vol_long": 0.3588735258197452,
+      "vol_percentile": 73.57142857142857,
+      "sma_short": 389.4919989013672,
+      "sma_long": 449.89850036621095,
+      "sma_long_slope": -0.04731971766750631,
       "trend": "down",
       "drawdown": {
-        "current": -0.5199567106559628,
+        "current": -0.5046723312973682,
         "max": -0.730095202696592,
         "peak_date": "2021-01-25",
-        "days_since_peak": 2142
+        "days_since_peak": 2143
       },
-      "move_z": 0.6545560738852735,
+      "move_z": 1.4385074515763137,
       "level_percentile": null
     },
     {
@@ -956,30 +956,30 @@
       "ticker": "BTC-USD",
       "kind": "crypto",
       "core": true,
-      "last_date": "2026-12-07",
-      "last_close": 47826.30078125,
+      "last_date": "2026-12-08",
+      "last_close": 47583.30078125,
       "stale": false,
       "returns": {
-        "day": 0.03054047950577954,
-        "week": -0.1966780807379821,
-        "month": -0.36860950587322816,
-        "ytd": -0.45346884644674246,
-        "year": -0.47098100903203466
+        "day": 0.0037943915422133934,
+        "week": -0.20191146963678797,
+        "month": -0.362022858884646,
+        "ytd": -0.45624570913827445,
+        "year": -0.47503095601375833
       },
-      "vol_short": 0.9349459992983595,
-      "vol_long": 0.6301830345633518,
-      "vol_percentile": 87.83561643835617,
-      "sma_short": 68443.92140625,
-      "sma_long": 70553.651015625,
-      "sma_long_slope": -0.03083313623221262,
+      "vol_short": 0.9286952356376788,
+      "vol_long": 0.626059313153011,
+      "vol_percentile": 87.58904109589041,
+      "sma_short": 67750.059296875,
+      "sma_long": 70412.01197265626,
+      "sma_long_slope": -0.03173667013999382,
       "trend": "down",
       "drawdown": {
-        "current": -0.616630618216414,
+        "current": -0.6185784744848615,
         "max": -0.8339900882218974,
         "peak_date": "2025-10-06",
-        "days_since_peak": 427
+        "days_since_peak": 428
       },
-      "move_z": 1.1882558685859228,
+      "move_z": 0.1494871877406842,
       "level_percentile": null
     },
     {
@@ -988,30 +988,30 @@
       "ticker": "ETH-USD",
       "kind": "crypto",
       "core": false,
-      "last_date": "2026-12-07",
-      "last_close": 1455.969970703125,
+      "last_date": "2026-12-08",
+      "last_close": 1440.77001953125,
       "stale": false,
       "returns": {
-        "day": 0.0172557179827042,
-        "week": -0.12453116422477051,
-        "month": -0.3489424120030389,
-        "ytd": -0.5092849609141326,
-        "year": -0.5243951475912291
+        "day": -0.0009223202516674966,
+        "week": -0.13292970705383134,
+        "month": -0.3207055856465614,
+        "ytd": -0.5144078994248821,
+        "year": -0.5389828035114338
       },
-      "vol_short": 0.8220178034194706,
-      "vol_long": 0.6440495104917776,
-      "vol_percentile": 64.53276699029126,
-      "sma_short": 1970.0924609375,
-      "sma_long": 2074.5764337158203,
-      "sma_long_slope": -0.0296601171440517,
+      "vol_short": 0.814974795425075,
+      "vol_long": 0.6413943998423731,
+      "vol_percentile": 63.81558993023961,
+      "sma_short": 1950.53416015625,
+      "sma_long": 2071.387749633789,
+      "sma_long_slope": -0.02992311395028524,
       "trend": "down",
       "drawdown": {
-        "current": -0.6986410873322646,
+        "current": -0.7017871966957336,
         "max": -0.9396254038538314,
         "peak_date": "2025-08-22",
-        "days_since_peak": 472
+        "days_since_peak": 473
       },
-      "move_z": 0.5311378609146703,
+      "move_z": -0.028646399659836834,
       "level_percentile": null
     },
     {
@@ -1020,30 +1020,30 @@
       "ticker": "BNB-USD",
       "kind": "crypto",
       "core": false,
-      "last_date": "2026-12-07",
-      "last_close": 451.5499877929687,
+      "last_date": "2026-12-08",
+      "last_close": 449.8200073242187,
       "stale": false,
       "returns": {
-        "day": -0.01554389666277789,
-        "week": -0.18493159136424853,
-        "month": -0.35051599608493855,
-        "ytd": -0.4769231106431181,
-        "year": -0.4949231143456966
+        "day": -0.0016759179450418493,
+        "week": -0.20397972818328414,
+        "month": -0.34168575623032893,
+        "ytd": -0.4789271253185804,
+        "year": -0.49886589767885914
       },
-      "vol_short": 0.9986661028310491,
-      "vol_long": 0.6860010320342821,
-      "vol_percentile": 80.46116504854369,
-      "sma_short": 628.7186413574219,
-      "sma_long": 646.0439437866211,
-      "sma_long_slope": -0.017838665855774982,
+      "vol_short": 0.9992453620607304,
+      "vol_long": 0.6849535124031009,
+      "vol_percentile": 80.5277525022748,
+      "sma_short": 623.0764367675781,
+      "sma_long": 645.0408248901367,
+      "sma_long_slope": -0.01910017701793998,
       "trend": "down",
       "drawdown": {
-        "current": -0.655361746031687,
+        "current": -0.6566821257554544,
         "max": -0.8010241823092697,
         "peak_date": "2025-10-07",
-        "days_since_peak": 426
+        "days_since_peak": 427
       },
-      "move_z": -0.6111754577998268,
+      "move_z": -0.06540692893494852,
       "level_percentile": null
     },
     {
@@ -1052,30 +1052,30 @@
       "ticker": "ADA-USD",
       "kind": "crypto",
       "core": false,
-      "last_date": "2026-12-07",
-      "last_close": 0.130390003323555,
+      "last_date": "2026-12-08",
+      "last_close": 0.12898999452590942,
       "stale": false,
       "returns": {
-        "day": 0.010587211361026805,
-        "week": -0.11451720919953101,
-        "month": -0.2819182656385213,
-        "ytd": -0.6082384440005939,
-        "year": -0.6871723475488379
+        "day": -0.002575034106412022,
+        "week": -0.1303673597978554,
+        "month": -0.26199922264303244,
+        "ytd": -0.6124448218746513,
+        "year": -0.7015446949677205
       },
-      "vol_short": 0.8041844822509838,
-      "vol_long": 0.7319336707484749,
-      "vol_percentile": 44.90291262135922,
-      "sma_short": 0.17014404147863388,
-      "sma_long": 0.19121048003435134,
-      "sma_long_slope": -0.05855698200131554,
+      "vol_short": 0.7985430680704734,
+      "vol_long": 0.7174902234693493,
+      "vol_percentile": 44.191689414619354,
+      "sma_short": 0.16834260135889054,
+      "sma_long": 0.19063798002898694,
+      "sma_long_slope": -0.05909086837323363,
       "trend": "down",
       "drawdown": {
-        "current": -0.9560715965617477,
+        "current": -0.9565432596472027,
         "max": -0.9784933400321595,
         "peak_date": "2021-09-03",
-        "days_since_peak": 1921
+        "days_since_peak": 1922
       },
-      "move_z": 0.2680526453263005,
+      "move_z": -0.06562934987518682,
       "level_percentile": null
     }
   ]
