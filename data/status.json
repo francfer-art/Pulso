@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-11T16:58:25.707865253Z",
+  "updated_at": "2026-12-11T22:31:04.634824965Z",
   "source": "Yahoo Finance",
   "assets": {
     "apple": {
@@ -206,7 +206,7 @@
     },
     "nikkei225": {
       "ok": true,
-      "last_date": "2026-12-10",
+      "last_date": "2026-12-11",
       "error": null
     },
     "oil": {
