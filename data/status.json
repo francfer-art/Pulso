@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-15T20:45:57.695065880Z",
+  "updated_at": "2026-12-15T22:31:31.533212740Z",
   "source": "Yahoo Finance",
   "assets": {
     "apple": {
@@ -44,7 +44,7 @@
     },
     "dbs": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "ethereum": {
@@ -79,7 +79,7 @@
     },
     "icbc": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "ing": {
@@ -99,7 +99,7 @@
     },
     "mufg": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "nasdaq100": {
@@ -124,7 +124,7 @@
     },
     "samsung": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "santander": {
@@ -149,12 +149,12 @@
     },
     "tencent": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "tsmc": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "ust_long": {
@@ -206,7 +206,7 @@
     },
     "nikkei225": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "oil": {
