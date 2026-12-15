@@ -1,45 +1,45 @@
 {
-  "updated_at": "2026-12-14T22:31:21.349406121Z",
+  "updated_at": "2026-12-15T16:09:08.237721397Z",
   "source": "Yahoo Finance",
   "assets": {
     "apple": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "asml": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "bitcoin": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "blackrock": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "bnb": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "bnp": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "cardano": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "copper": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "dbs": {
@@ -49,12 +49,12 @@
     },
     "ethereum": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "eurostoxx50": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "eurusd": {
@@ -64,17 +64,17 @@
     },
     "gold": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "goldman": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "ibex35": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "icbc": {
@@ -84,17 +84,17 @@
     },
     "ing": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "jpmorgan": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "microsoft": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "mufg": {
@@ -104,22 +104,22 @@
     },
     "nasdaq100": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "nikkei225": {
       "ok": true,
-      "last_date": "2026-12-11",
+      "last_date": "2026-12-14",
       "error": null
     },
     "nvidia": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "oil": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "samsung": {
@@ -129,22 +129,22 @@
     },
     "santander": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "sap": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "silver": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "sp500": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "tencent": {
@@ -159,49 +159,49 @@
     },
     "ust_long": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "vix": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     }
   },
   "lab": {
     "bitcoin": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "cash_yield": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "copper": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "eurostoxx50": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "gold": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "ibex35": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "nasdaq100": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "nikkei225": {
@@ -211,22 +211,22 @@
     },
     "oil": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "silver": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "sp500": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     },
     "ust_long": {
       "ok": true,
-      "last_date": "2026-12-14",
+      "last_date": "2026-12-15",
       "error": null
     }
   }
