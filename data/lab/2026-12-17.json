@@ -1,0 +1,1128 @@
+{
+  "date": "2026-12-17",
+  "markets": [
+    {
+      "id": "sp500",
+      "from": "1988-10-14",
+      "rules": [
+        {
+          "name": "Always invested",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.1117,
+          "sharpe": 0.518,
+          "max_drawdown": -0.5525,
+          "ahead": null,
+          "beats_random": null
+        },
+        {
+          "name": "200-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-12-04",
+          "cagr": 0.0883,
+          "sharpe": 0.5266,
+          "max_drawdown": -0.2347,
+          "ahead": 0.1325,
+          "beats_random": 0.922
+        },
+        {
+          "name": "50-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-11-05",
+          "cagr": 0.0459,
+          "sharpe": 0.1965,
+          "max_drawdown": -0.3287,
+          "ahead": 0.0,
+          "beats_random": 0.07
+        },
+        {
+          "name": "20/50 crossover",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-11-05",
+          "cagr": 0.0672,
+          "sharpe": 0.3636,
+          "max_drawdown": -0.3083,
+          "ahead": 0.015,
+          "beats_random": 0.367
+        },
+        {
+          "name": "21-day momentum",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-10-30",
+          "cagr": 0.0446,
+          "sharpe": 0.185,
+          "max_drawdown": -0.3865,
+          "ahead": 0.0005,
+          "beats_random": 0.182
+        },
+        {
+          "name": "15% volatility target",
+          "standing": "in",
+          "weight": 0.4697,
+          "since": "1989-10-13",
+          "cagr": 0.0997,
+          "sharpe": 0.5705,
+          "max_drawdown": -0.4386,
+          "ahead": 0.1305,
+          "beats_random": null
+        },
+        {
+          "name": "Cash (T-bills)",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0298,
+          "sharpe": null,
+          "max_drawdown": -0.0,
+          "ahead": null,
+          "beats_random": null
+        }
+      ],
+      "overfitting": {
+        "best": "252-day momentum",
+        "best_sharpe": 0.6121,
+        "luck_threshold": 0.486,
+        "deflated_sharpe": 0.7779,
+        "pbo": 0.4213,
+        "walk_forward_sharpe": 0.4827
+      }
+    },
+    {
+      "id": "nasdaq100",
+      "from": "1999-12-21",
+      "rules": [
+        {
+          "name": "Always invested",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0843,
+          "sharpe": 0.3625,
+          "max_drawdown": -0.8296,
+          "ahead": null,
+          "beats_random": null
+        },
+        {
+          "name": "200-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-11-13",
+          "cagr": 0.0853,
+          "sharpe": 0.4483,
+          "max_drawdown": -0.4271,
+          "ahead": 0.5145,
+          "beats_random": 0.97
+        },
+        {
+          "name": "50-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-10-29",
+          "cagr": 0.0555,
+          "sharpe": 0.2957,
+          "max_drawdown": -0.4064,
+          "ahead": 0.235,
+          "beats_random": 0.782
+        },
+        {
+          "name": "20/50 crossover",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-11-03",
+          "cagr": 0.0453,
+          "sharpe": 0.2293,
+          "max_drawdown": -0.5355,
+          "ahead": 0.139,
+          "beats_random": 0.343
+        },
+        {
+          "name": "21-day momentum",
+          "standing": "entering",
+          "weight": 1.0,
+          "since": null,
+          "cagr": 0.064,
+          "sharpe": 0.3453,
+          "max_drawdown": -0.5008,
+          "ahead": 0.2975,
+          "beats_random": 0.938
+        },
+        {
+          "name": "15% volatility target",
+          "standing": "in",
+          "weight": 0.3116,
+          "since": "2000-01-04",
+          "cagr": 0.0965,
+          "sharpe": 0.5641,
+          "max_drawdown": -0.4236,
+          "ahead": 0.663,
+          "beats_random": null
+        },
+        {
+          "name": "Cash (T-bills)",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0199,
+          "sharpe": null,
+          "max_drawdown": -0.0,
+          "ahead": null,
+          "beats_random": null
+        }
+      ],
+      "overfitting": {
+        "best": "189-day momentum",
+        "best_sharpe": 0.5889,
+        "luck_threshold": 0.3787,
+        "deflated_sharpe": 0.8588,
+        "pbo": 0.6407,
+        "walk_forward_sharpe": 0.5412
+      }
+    },
+    {
+      "id": "ibex35",
+      "from": "2008-10-10",
+      "rules": [
+        {
+          "name": "Always invested",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0695,
+          "sharpe": 0.3463,
+          "max_drawdown": -0.5215,
+          "ahead": null,
+          "beats_random": null
+        },
+        {
+          "name": "200-day filter",
+          "standing": "entering",
+          "weight": 1.0,
+          "since": null,
+          "cagr": 0.0417,
+          "sharpe": 0.264,
+          "max_drawdown": -0.4222,
+          "ahead": 0.2265,
+          "beats_random": 0.602
+        },
+        {
+          "name": "50-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-12-10",
+          "cagr": 0.0026,
+          "sharpe": -0.0155,
+          "max_drawdown": -0.5849,
+          "ahead": 0.034,
+          "beats_random": 0.099
+        },
+        {
+          "name": "20/50 crossover",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-12-16",
+          "cagr": -0.0072,
+          "sharpe": -0.0763,
+          "max_drawdown": -0.6528,
+          "ahead": 0.0125,
+          "beats_random": 0.012
+        },
+        {
+          "name": "21-day momentum",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-12-09",
+          "cagr": 0.0029,
+          "sharpe": -0.0142,
+          "max_drawdown": -0.5322,
+          "ahead": 0.0355,
+          "beats_random": 0.19
+        },
+        {
+          "name": "15% volatility target",
+          "standing": "in",
+          "weight": 0.7546,
+          "since": "2008-10-14",
+          "cagr": 0.042,
+          "sharpe": 0.2507,
+          "max_drawdown": -0.4119,
+          "ahead": 0.0795,
+          "beats_random": null
+        },
+        {
+          "name": "Cash (T-bills)",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0145,
+          "sharpe": null,
+          "max_drawdown": -0.0,
+          "ahead": null,
+          "beats_random": null
+        }
+      ],
+      "overfitting": {
+        "best": "50/250 crossover",
+        "best_sharpe": 0.4455,
+        "luck_threshold": 0.3782,
+        "deflated_sharpe": 0.6112,
+        "pbo": 0.2016,
+        "walk_forward_sharpe": 0.3715
+      }
+    },
+    {
+      "id": "eurostoxx50",
+      "from": "2008-10-10",
+      "rules": [
+        {
+          "name": "Always invested",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0706,
+          "sharpe": 0.3601,
+          "max_drawdown": -0.3849,
+          "ahead": null,
+          "beats_random": null
+        },
+        {
+          "name": "200-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-12-11",
+          "cagr": 0.0204,
+          "sharpe": 0.1099,
+          "max_drawdown": -0.3628,
+          "ahead": 0.0665,
+          "beats_random": 0.116
+        },
+        {
+          "name": "50-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-12-10",
+          "cagr": -0.0235,
+          "sharpe": -0.2274,
+          "max_drawdown": -0.5773,
+          "ahead": 0.004,
+          "beats_random": 0.002
+        },
+        {
+          "name": "20/50 crossover",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-11-25",
+          "cagr": 0.0157,
+          "sharpe": 0.0776,
+          "max_drawdown": -0.4105,
+          "ahead": 0.0525,
+          "beats_random": 0.088
+        },
+        {
+          "name": "21-day momentum",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-12-08",
+          "cagr": -0.0032,
+          "sharpe": -0.0751,
+          "max_drawdown": -0.3669,
+          "ahead": 0.0185,
+          "beats_random": 0.083
+        },
+        {
+          "name": "15% volatility target",
+          "standing": "in",
+          "weight": 0.728,
+          "since": "2008-10-10",
+          "cagr": 0.0474,
+          "sharpe": 0.2914,
+          "max_drawdown": -0.2559,
+          "ahead": 0.1135,
+          "beats_random": null
+        },
+        {
+          "name": "Cash (T-bills)",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0145,
+          "sharpe": null,
+          "max_drawdown": -0.0,
+          "ahead": null,
+          "beats_random": null
+        }
+      ],
+      "overfitting": {
+        "best": "50/300 crossover",
+        "best_sharpe": 0.2933,
+        "luck_threshold": 0.3177,
+        "deflated_sharpe": 0.4589,
+        "pbo": 0.5916,
+        "walk_forward_sharpe": 0.0182
+      }
+    },
+    {
+      "id": "nikkei225",
+      "from": "2008-10-23",
+      "rules": [
+        {
+          "name": "Always invested",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.1343,
+          "sharpe": 0.6194,
+          "max_drawdown": -0.3116,
+          "ahead": null,
+          "beats_random": null
+        },
+        {
+          "name": "200-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-11-05",
+          "cagr": 0.0432,
+          "sharpe": 0.2568,
+          "max_drawdown": -0.367,
+          "ahead": 0.0005,
+          "beats_random": 0.06
+        },
+        {
+          "name": "50-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-10-15",
+          "cagr": 0.0546,
+          "sharpe": 0.3411,
+          "max_drawdown": -0.3745,
+          "ahead": 0.008,
+          "beats_random": 0.394
+        },
+        {
+          "name": "20/50 crossover",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-11-04",
+          "cagr": 0.0234,
+          "sharpe": 0.1374,
+          "max_drawdown": -0.4234,
+          "ahead": 0.0,
+          "beats_random": 0.01
+        },
+        {
+          "name": "21-day momentum",
+          "standing": "entering",
+          "weight": 1.0,
+          "since": null,
+          "cagr": 0.058,
+          "sharpe": 0.3651,
+          "max_drawdown": -0.2956,
+          "ahead": 0.024,
+          "beats_random": 0.565
+        },
+        {
+          "name": "15% volatility target",
+          "standing": "in",
+          "weight": 0.4191,
+          "since": "2008-12-19",
+          "cagr": 0.0846,
+          "sharpe": 0.516,
+          "max_drawdown": -0.2656,
+          "ahead": 0.004,
+          "beats_random": null
+        },
+        {
+          "name": "Cash (T-bills)",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0145,
+          "sharpe": null,
+          "max_drawdown": -0.0,
+          "ahead": null,
+          "beats_random": null
+        }
+      ],
+      "overfitting": {
+        "best": "50/250 crossover",
+        "best_sharpe": 0.4694,
+        "luck_threshold": 0.2043,
+        "deflated_sharpe": 0.863,
+        "pbo": 0.8293,
+        "walk_forward_sharpe": -0.0094
+      }
+    },
+    {
+      "id": "gold",
+      "from": "2005-09-02",
+      "rules": [
+        {
+          "name": "Always invested",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.1003,
+          "sharpe": 0.5129,
+          "max_drawdown": -0.4556,
+          "ahead": null,
+          "beats_random": null
+        },
+        {
+          "name": "200-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-08-28",
+          "cagr": 0.0742,
+          "sharpe": 0.4325,
+          "max_drawdown": -0.3692,
+          "ahead": 0.138,
+          "beats_random": 0.687
+        },
+        {
+          "name": "50-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-09-23",
+          "cagr": 0.0593,
+          "sharpe": 0.3529,
+          "max_drawdown": -0.4469,
+          "ahead": 0.0585,
+          "beats_random": 0.745
+        },
+        {
+          "name": "20/50 crossover",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-09-30",
+          "cagr": 0.067,
+          "sharpe": 0.4003,
+          "max_drawdown": -0.3622,
+          "ahead": 0.0905,
+          "beats_random": 0.63
+        },
+        {
+          "name": "21-day momentum",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-09-10",
+          "cagr": 0.0386,
+          "sharpe": 0.214,
+          "max_drawdown": -0.4711,
+          "ahead": 0.0045,
+          "beats_random": 0.527
+        },
+        {
+          "name": "15% volatility target",
+          "standing": "in",
+          "weight": 0.479,
+          "since": "2005-12-14",
+          "cagr": 0.0963,
+          "sharpe": 0.5876,
+          "max_drawdown": -0.4214,
+          "ahead": 0.3725,
+          "beats_random": null
+        },
+        {
+          "name": "Cash (T-bills)",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0179,
+          "sharpe": null,
+          "max_drawdown": -0.0,
+          "ahead": null,
+          "beats_random": null
+        }
+      ],
+      "overfitting": {
+        "best": "50/150 crossover",
+        "best_sharpe": 0.5674,
+        "luck_threshold": 0.2459,
+        "deflated_sharpe": 0.9264,
+        "pbo": 0.2905,
+        "walk_forward_sharpe": 0.3155
+      }
+    },
+    {
+      "id": "silver",
+      "from": "2007-02-13",
+      "rules": [
+        {
+          "name": "Always invested",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0533,
+          "sharpe": 0.2783,
+          "max_drawdown": -0.7628,
+          "ahead": null,
+          "beats_random": null
+        },
+        {
+          "name": "200-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-06-17",
+          "cagr": 0.0334,
+          "sharpe": 0.1982,
+          "max_drawdown": -0.6415,
+          "ahead": 0.3165,
+          "beats_random": 0.564
+        },
+        {
+          "name": "50-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-09-28",
+          "cagr": 0.0268,
+          "sharpe": 0.1677,
+          "max_drawdown": -0.5935,
+          "ahead": 0.2935,
+          "beats_random": 0.629
+        },
+        {
+          "name": "20/50 crossover",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-10-05",
+          "cagr": 0.0414,
+          "sharpe": 0.2272,
+          "max_drawdown": -0.6607,
+          "ahead": 0.398,
+          "beats_random": 0.625
+        },
+        {
+          "name": "21-day momentum",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-09-18",
+          "cagr": -0.0075,
+          "sharpe": 0.0317,
+          "max_drawdown": -0.6701,
+          "ahead": 0.1145,
+          "beats_random": 0.364
+        },
+        {
+          "name": "15% volatility target",
+          "standing": "in",
+          "weight": 0.316,
+          "since": "2007-02-13",
+          "cagr": 0.0397,
+          "sharpe": 0.2222,
+          "max_drawdown": -0.6058,
+          "ahead": 0.3755,
+          "beats_random": null
+        },
+        {
+          "name": "Cash (T-bills)",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0158,
+          "sharpe": null,
+          "max_drawdown": -0.0,
+          "ahead": null,
+          "beats_random": null
+        }
+      ],
+      "overfitting": {
+        "best": "30/50 crossover",
+        "best_sharpe": 0.3519,
+        "luck_threshold": 0.1818,
+        "deflated_sharpe": 0.7681,
+        "pbo": 0.8608,
+        "walk_forward_sharpe": 0.0927
+      }
+    },
+    {
+      "id": "oil",
+      "from": "2011-03-16",
+      "rules": [
+        {
+          "name": "Always invested",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0274,
+          "sharpe": 0.2066,
+          "max_drawdown": -0.8706,
+          "ahead": null,
+          "beats_random": null
+        },
+        {
+          "name": "200-day filter",
+          "standing": "in",
+          "weight": 1.0,
+          "since": "2026-01-08",
+          "cagr": 0.0148,
+          "sharpe": 0.1147,
+          "max_drawdown": -0.5961,
+          "ahead": 0.4135,
+          "beats_random": 0.507
+        },
+        {
+          "name": "50-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-11-06",
+          "cagr": 0.0326,
+          "sharpe": 0.1843,
+          "max_drawdown": -0.5816,
+          "ahead": 0.489,
+          "beats_random": 0.725
+        },
+        {
+          "name": "20/50 crossover",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-11-20",
+          "cagr": 0.0747,
+          "sharpe": 0.3569,
+          "max_drawdown": -0.4496,
+          "ahead": 0.721,
+          "beats_random": 0.883
+        },
+        {
+          "name": "21-day momentum",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-12-11",
+          "cagr": 0.0929,
+          "sharpe": 0.4343,
+          "max_drawdown": -0.4445,
+          "ahead": 0.7855,
+          "beats_random": 0.98
+        },
+        {
+          "name": "15% volatility target",
+          "standing": "in",
+          "weight": 0.4045,
+          "since": "2011-03-29",
+          "cagr": 0.012,
+          "sharpe": 0.0578,
+          "max_drawdown": -0.6237,
+          "ahead": 0.388,
+          "beats_random": null
+        },
+        {
+          "name": "Cash (T-bills)",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0165,
+          "sharpe": null,
+          "max_drawdown": -0.0,
+          "ahead": null,
+          "beats_random": null
+        }
+      ],
+      "overfitting": {
+        "best": "21-day momentum",
+        "best_sharpe": 0.4924,
+        "luck_threshold": 0.2321,
+        "deflated_sharpe": 0.8446,
+        "pbo": 0.4326,
+        "walk_forward_sharpe": 0.386
+      }
+    },
+    {
+      "id": "copper",
+      "from": "2012-08-30",
+      "rules": [
+        {
+          "name": "Always invested",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0211,
+          "sharpe": 0.1321,
+          "max_drawdown": -0.5126,
+          "ahead": null,
+          "beats_random": null
+        },
+        {
+          "name": "200-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-11-10",
+          "cagr": -0.0133,
+          "sharpe": -0.089,
+          "max_drawdown": -0.4695,
+          "ahead": 0.1795,
+          "beats_random": 0.206
+        },
+        {
+          "name": "50-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-10-29",
+          "cagr": -0.045,
+          "sharpe": -0.2822,
+          "max_drawdown": -0.6066,
+          "ahead": 0.0535,
+          "beats_random": 0.079
+        },
+        {
+          "name": "20/50 crossover",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-10-22",
+          "cagr": 0.0277,
+          "sharpe": 0.1425,
+          "max_drawdown": -0.3459,
+          "ahead": 0.569,
+          "beats_random": 0.68
+        },
+        {
+          "name": "21-day momentum",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-10-29",
+          "cagr": -0.0208,
+          "sharpe": -0.1399,
+          "max_drawdown": -0.4853,
+          "ahead": 0.1265,
+          "beats_random": 0.321
+        },
+        {
+          "name": "15% volatility target",
+          "standing": "in",
+          "weight": 0.4946,
+          "since": "2012-08-30",
+          "cagr": 0.0221,
+          "sharpe": 0.106,
+          "max_drawdown": -0.4441,
+          "ahead": 0.5015,
+          "beats_random": null
+        },
+        {
+          "name": "Cash (T-bills)",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0181,
+          "sharpe": null,
+          "max_drawdown": -0.0,
+          "ahead": null,
+          "beats_random": null
+        }
+      ],
+      "overfitting": {
+        "best": "252-day momentum",
+        "best_sharpe": 0.2677,
+        "luck_threshold": 0.361,
+        "deflated_sharpe": 0.3659,
+        "pbo": 0.2675,
+        "walk_forward_sharpe": -0.0237
+      }
+    },
+    {
+      "id": "ust_long",
+      "from": "2003-05-14",
+      "rules": [
+        {
+          "name": "Always invested",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0283,
+          "sharpe": 0.1429,
+          "max_drawdown": -0.4835,
+          "ahead": null,
+          "beats_random": null
+        },
+        {
+          "name": "200-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-12-16",
+          "cagr": 0.0106,
+          "sharpe": -0.0091,
+          "max_drawdown": -0.4466,
+          "ahead": 0.168,
+          "beats_random": 0.435
+        },
+        {
+          "name": "50-day filter",
+          "standing": "in",
+          "weight": 1.0,
+          "since": "2026-11-18",
+          "cagr": 0.0013,
+          "sharpe": -0.1008,
+          "max_drawdown": -0.387,
+          "ahead": 0.085,
+          "beats_random": 0.453
+        },
+        {
+          "name": "20/50 crossover",
+          "standing": "in",
+          "weight": 1.0,
+          "since": "2026-11-04",
+          "cagr": 0.0328,
+          "sharpe": 0.1898,
+          "max_drawdown": -0.2104,
+          "ahead": 0.586,
+          "beats_random": 0.855
+        },
+        {
+          "name": "21-day momentum",
+          "standing": "in",
+          "weight": 1.0,
+          "since": "2026-12-10",
+          "cagr": 0.0053,
+          "sharpe": -0.0663,
+          "max_drawdown": -0.3616,
+          "ahead": 0.127,
+          "beats_random": 0.697
+        },
+        {
+          "name": "15% volatility target",
+          "standing": "in",
+          "weight": 0.9217,
+          "since": "2003-08-06",
+          "cagr": 0.024,
+          "sharpe": 0.1109,
+          "max_drawdown": -0.4327,
+          "ahead": 0.2235,
+          "beats_random": null
+        },
+        {
+          "name": "Cash (T-bills)",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0178,
+          "sharpe": null,
+          "max_drawdown": -0.0,
+          "ahead": null,
+          "beats_random": null
+        }
+      ],
+      "overfitting": {
+        "best": "20/100 crossover",
+        "best_sharpe": 0.3033,
+        "luck_threshold": 0.3372,
+        "deflated_sharpe": 0.4351,
+        "pbo": 0.1746,
+        "walk_forward_sharpe": 0.1814
+      }
+    },
+    {
+      "id": "bitcoin",
+      "from": "2015-04-04",
+      "rules": [
+        {
+          "name": "Always invested",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.5545,
+          "sharpe": 0.971,
+          "max_drawdown": -0.834,
+          "ahead": null,
+          "beats_random": null
+        },
+        {
+          "name": "200-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-11-12",
+          "cagr": 0.6195,
+          "sharpe": 1.1423,
+          "max_drawdown": -0.6433,
+          "ahead": 0.6515,
+          "beats_random": 0.972
+        },
+        {
+          "name": "50-day filter",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-10-22",
+          "cagr": 0.7668,
+          "sharpe": 1.3835,
+          "max_drawdown": -0.6183,
+          "ahead": 0.8525,
+          "beats_random": 1.0
+        },
+        {
+          "name": "20/50 crossover",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-10-28",
+          "cagr": 0.5626,
+          "sharpe": 1.1126,
+          "max_drawdown": -0.7689,
+          "ahead": 0.5065,
+          "beats_random": 0.964
+        },
+        {
+          "name": "21-day momentum",
+          "standing": "out",
+          "weight": 0.0,
+          "since": "2026-10-22",
+          "cagr": 0.6047,
+          "sharpe": 1.1914,
+          "max_drawdown": -0.6592,
+          "ahead": 0.5965,
+          "beats_random": 0.997
+        },
+        {
+          "name": "15% volatility target",
+          "standing": "in",
+          "weight": 0.1491,
+          "since": "2015-04-13",
+          "cagr": 0.2222,
+          "sharpe": 0.9607,
+          "max_drawdown": -0.4358,
+          "ahead": 0.053,
+          "beats_random": null
+        },
+        {
+          "name": "Cash (T-bills)",
+          "standing": null,
+          "weight": null,
+          "since": null,
+          "cagr": 0.0221,
+          "sharpe": null,
+          "max_drawdown": -0.0,
+          "ahead": null,
+          "beats_random": null
+        }
+      ],
+      "overfitting": {
+        "best": "40-day filter",
+        "best_sharpe": 1.41,
+        "luck_threshold": 0.2613,
+        "deflated_sharpe": 1.0,
+        "pbo": 0.3869,
+        "walk_forward_sharpe": 0.8637
+      }
+    }
+  ],
+  "portfolios": [
+    {
+      "name": "60/40",
+      "cagr": 0.0848,
+      "sharpe": 0.6447,
+      "weights": [
+        [
+          "S&P 500",
+          0.6
+        ],
+        [
+          "US long-term Treasuries (TLT)",
+          0.4
+        ]
+      ],
+      "rebalanced": "2026-12-01"
+    },
+    {
+      "name": "Risk parity",
+      "cagr": 0.0875,
+      "sharpe": 0.7724,
+      "weights": [
+        [
+          "S&P 500",
+          0.2845
+        ],
+        [
+          "US long-term Treasuries (TLT)",
+          0.4878
+        ],
+        [
+          "Gold",
+          0.2277
+        ]
+      ],
+      "rebalanced": "2026-12-01"
+    },
+    {
+      "name": "Cross-asset momentum (top 3)",
+      "cagr": 0.1095,
+      "sharpe": 0.6486,
+      "weights": [
+        [
+          "S&P 500",
+          0.3333
+        ],
+        [
+          "Euro Stoxx 50",
+          0.3333
+        ],
+        [
+          "Nikkei 225",
+          0.3333
+        ],
+        [
+          "Gold",
+          0.0
+        ],
+        [
+          "Silver",
+          0.0
+        ],
+        [
+          "US long-term Treasuries (TLT)",
+          0.0
+        ]
+      ],
+      "rebalanced": "2026-12-01"
+    },
+    {
+      "name": "Dual momentum",
+      "cagr": 0.0535,
+      "sharpe": 0.3043,
+      "weights": [
+        [
+          "S&P 500",
+          1.0
+        ],
+        [
+          "Euro Stoxx 50",
+          0.0
+        ],
+        [
+          "US long-term Treasuries (TLT)",
+          0.0
+        ]
+      ],
+      "rebalanced": "2026-12-01"
+    }
+  ],
+  "regime_study": [
+    {
+      "regime": "Calm",
+      "days": 5717,
+      "next_month_return": 0.0088,
+      "next_month_volatility": 0.1177
+    },
+    {
+      "regime": "Normal",
+      "days": 1801,
+      "next_month_return": 0.0122,
+      "next_month_volatility": 0.1546
+    },
+    {
+      "regime": "Tense",
+      "days": 1088,
+      "next_month_return": 0.0062,
+      "next_month_volatility": 0.1999
+    },
+    {
+      "regime": "Stressed",
+      "days": 1187,
+      "next_month_return": 0.0155,
+      "next_month_volatility": 0.2795
+    },
+    {
+      "regime": "All days",
+      "days": 9793,
+      "next_month_return": 0.01,
+      "next_month_volatility": 0.1532
+    }
+  ]
+}
