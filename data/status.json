@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-18T22:31:55.479909827Z",
+  "updated_at": "2026-12-19T01:29:41.806710932Z",
   "source": "Yahoo Finance",
   "assets": {
     "apple": {
@@ -14,7 +14,7 @@
     },
     "bitcoin": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-19",
       "error": null
     },
     "blackrock": {
@@ -24,7 +24,7 @@
     },
     "bnb": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-19",
       "error": null
     },
     "bnp": {
@@ -34,7 +34,7 @@
     },
     "cardano": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-19",
       "error": null
     },
     "copper": {
@@ -49,7 +49,7 @@
     },
     "ethereum": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-19",
       "error": null
     },
     "eurostoxx50": {
@@ -171,7 +171,7 @@
   "lab": {
     "bitcoin": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-19",
       "error": null
     },
     "cash_yield": {
@@ -181,27 +181,27 @@
     },
     "copper": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-17",
       "error": null
     },
     "eurostoxx50": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-17",
       "error": null
     },
     "gold": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-17",
       "error": null
     },
     "ibex35": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-17",
       "error": null
     },
     "nasdaq100": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-17",
       "error": null
     },
     "nikkei225": {
@@ -211,12 +211,12 @@
     },
     "oil": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-17",
       "error": null
     },
     "silver": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-17",
       "error": null
     },
     "sp500": {
@@ -226,7 +226,7 @@
     },
     "ust_long": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-17",
       "error": null
     }
   }
