@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-19T01:29:41.806710932Z",
+  "updated_at": "2026-12-19T06:47:48.229445623Z",
   "source": "Yahoo Finance",
   "assets": {
     "apple": {
@@ -59,7 +59,7 @@
     },
     "eurusd": {
       "ok": true,
-      "last_date": "2026-12-18",
+      "last_date": "2026-12-19",
       "error": null
     },
     "gold": {
@@ -181,7 +181,7 @@
     },
     "copper": {
       "ok": true,
-      "last_date": "2026-12-17",
+      "last_date": "2026-12-18",
       "error": null
     },
     "eurostoxx50": {
@@ -191,7 +191,7 @@
     },
     "gold": {
       "ok": true,
-      "last_date": "2026-12-17",
+      "last_date": "2026-12-18",
       "error": null
     },
     "ibex35": {
@@ -201,7 +201,7 @@
     },
     "nasdaq100": {
       "ok": true,
-      "last_date": "2026-12-17",
+      "last_date": "2026-12-18",
       "error": null
     },
     "nikkei225": {
@@ -211,12 +211,12 @@
     },
     "oil": {
       "ok": true,
-      "last_date": "2026-12-17",
+      "last_date": "2026-12-18",
       "error": null
     },
     "silver": {
       "ok": true,
-      "last_date": "2026-12-17",
+      "last_date": "2026-12-18",
       "error": null
     },
     "sp500": {
@@ -226,7 +226,7 @@
     },
     "ust_long": {
       "ok": true,
-      "last_date": "2026-12-17",
+      "last_date": "2026-12-18",
       "error": null
     }
   }
