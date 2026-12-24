@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-24T02:50:58.255782401Z",
+  "updated_at": "2026-12-24T07:45:32.794864816Z",
   "source": "Yahoo Finance",
   "assets": {
     "apple": {
@@ -39,7 +39,7 @@
     },
     "copper": {
       "ok": true,
-      "last_date": "2026-12-23",
+      "last_date": "2026-12-24",
       "error": null
     },
     "dbs": {
@@ -64,7 +64,7 @@
     },
     "gold": {
       "ok": true,
-      "last_date": "2026-12-23",
+      "last_date": "2026-12-24",
       "error": null
     },
     "goldman": {
@@ -119,7 +119,7 @@
     },
     "oil": {
       "ok": true,
-      "last_date": "2026-12-23",
+      "last_date": "2026-12-24",
       "error": null
     },
     "samsung": {
@@ -139,7 +139,7 @@
     },
     "silver": {
       "ok": true,
-      "last_date": "2026-12-23",
+      "last_date": "2026-12-24",
       "error": null
     },
     "sp500": {
