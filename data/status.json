@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-25T07:57:13.114433519Z",
+  "updated_at": "2026-12-25T22:31:30.749034693Z",
   "source": "Yahoo Finance",
   "assets": {
     "apple": {
@@ -196,7 +196,7 @@
     },
     "ibex35": {
       "ok": true,
-      "last_date": "2026-12-23",
+      "last_date": "2026-12-24",
       "error": null
     },
     "nasdaq100": {
