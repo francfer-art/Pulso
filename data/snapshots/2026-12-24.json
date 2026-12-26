@@ -23,7 +23,7 @@
     "Overall, the market regime is Calm: 3 of 6 risk assets are above their 200-session average, the median volatility percentile is 73 and the VIX is at its 30th percentile.",
     "The deepest drawdown belongs to Silver, 63.1% below its all-time high.",
     "Closest to its all-time high: IBEX 35, 3.4% below it.",
-    "Over the last month, Nasdaq 100 had the strongest return (+6.8%) and Bitcoin the weakest (-17.3%)."
+    "Over the last month, Nasdaq 100 had the strongest return (+6.8%) and Bitcoin the weakest (-19.0%)."
   ],
   "assets": [
     {
@@ -956,29 +956,29 @@
       "kind": "crypto",
       "core": true,
       "last_date": "2026-12-26",
-      "last_close": 50023.94921875,
+      "last_close": 49025.69140625,
       "stale": false,
       "returns": {
-        "day": 0.0021495990738309434,
-        "week": 0.06327968860156075,
-        "month": -0.1730855732093315,
-        "ytd": -0.4283553980714446,
-        "year": -0.4269973653603002
+        "day": -0.0166566782904779,
+        "week": 0.04206130675454678,
+        "month": -0.1895871449505594,
+        "ytd": -0.4397629078494759,
+        "year": -0.43843197549295576
       },
-      "vol_short": 0.6519350115485794,
-      "vol_long": 0.7186383889403395,
-      "vol_percentile": 67.42465753424658,
-      "sma_short": 56091.3725,
-      "sma_long": 68387.613359375,
-      "sma_long_slope": -0.032737333612110175,
+      "vol_short": 0.6574248544973448,
+      "vol_long": 0.7182694844467628,
+      "vol_percentile": 67.78082191780823,
+      "sma_short": 56070.196953125,
+      "sma_long": 68382.31947265625,
+      "sma_long_slope": -0.03281220943730123,
       "trend": "down",
       "drawdown": {
-        "current": -0.5990145553158867,
+        "current": -0.6070164595858651,
         "max": -0.8339900882218974,
         "peak_date": "2025-10-06",
         "days_since_peak": 446
       },
-      "move_z": 0.08162914989824119,
+      "move_z": -0.6385833513365227,
       "level_percentile": null
     },
     {
@@ -988,29 +988,29 @@
       "kind": "crypto",
       "core": false,
       "last_date": "2026-12-26",
-      "last_close": 1588.3599853515625,
+      "last_close": 1560.050048828125,
       "stale": false,
       "returns": {
-        "day": -0.0026748438288390908,
-        "week": 0.015992388555348125,
-        "month": -0.058884501577139425,
-        "ytd": -0.4646646922822095,
-        "year": -0.45710933227324035
+        "day": -0.017492269820549078,
+        "week": -0.002116025339208183,
+        "month": -0.07565835653904052,
+        "ytd": -0.47420617451546476,
+        "year": -0.46678547652533153
       },
-      "vol_short": 0.611395434646405,
-      "vol_long": 0.7190489579973126,
-      "vol_percentile": 35.23378582202112,
-      "sma_short": 1649.868154296875,
-      "sma_long": 2035.0124444580078,
-      "sma_long_slope": -0.020665135092808318,
+      "vol_short": 0.6170194184255275,
+      "vol_long": 0.718829019960123,
+      "vol_percentile": 35.957767722473605,
+      "sma_short": 1649.2060498046876,
+      "sma_long": 2034.846918334961,
+      "sma_long_slope": -0.020744793329687483,
       "trend": "down",
       "drawdown": {
-        "current": -0.6712387976797853,
+        "current": -0.6770984320541644,
         "max": -0.9396254038538314,
         "peak_date": "2025-08-22",
         "days_since_peak": 491
       },
-      "move_z": -0.08244201571863788,
+      "move_z": -0.5432656879214122,
       "level_percentile": null
     },
     {
@@ -1020,29 +1020,29 @@
       "kind": "crypto",
       "core": false,
       "last_date": "2026-12-26",
-      "last_close": 466.6600036621094,
+      "last_close": 463.8399963378906,
       "stale": false,
       "returns": {
-        "day": -0.0017113502922005974,
-        "week": 0.02789203457220024,
-        "month": -0.15637656545880296,
-        "ytd": -0.45941962196494546,
-        "year": -0.4405572902211713
+        "day": -0.00812659500309254,
+        "week": 0.021680525029380115,
+        "month": -0.161474547384872,
+        "ytd": -0.4626863270895003,
+        "year": -0.4439379796453272
       },
-      "vol_short": 0.40434110028991244,
-      "vol_long": 0.7124703670604562,
-      "vol_percentile": 20.482654600301657,
-      "sma_short": 524.6897747802734,
-      "sma_long": 627.9161012268066,
-      "sma_long_slope": -0.029605382348704024,
+      "vol_short": 0.4062178688385378,
+      "vol_long": 0.7123647546512893,
+      "vol_percentile": 20.72398190045249,
+      "sma_short": 524.6369812011719,
+      "sma_long": 627.9029028320313,
+      "sma_long_slope": -0.02962577942281419,
       "trend": "down",
       "drawdown": {
-        "current": -0.6438292698333667,
+        "current": -0.6459815949948553,
         "max": -0.8010241823092697,
         "peak_date": "2025-10-07",
         "days_since_peak": 445
       },
-      "move_z": -0.06631852865473155,
+      "move_z": -0.31593381013064226,
       "level_percentile": null
     },
     {
@@ -1052,29 +1052,29 @@
       "kind": "crypto",
       "core": false,
       "last_date": "2026-12-26",
-      "last_close": 0.1305599957704544,
+      "last_close": 0.12755000591278076,
       "stale": false,
       "returns": {
-        "day": 0.00430769661051289,
-        "week": -0.023127454310974516,
-        "month": -0.12016827169051636,
-        "ytd": -0.6077276954477296,
-        "year": -0.6265253910371035
+        "day": -0.02389935270899657,
+        "week": -0.045648720778640905,
+        "month": -0.14045231477004527,
+        "ytd": -0.616771320573335,
+        "year": -0.6351356454909516
       },
-      "vol_short": 0.5509110519983036,
-      "vol_long": 0.7395888647447939,
-      "vol_percentile": 13.846153846153847,
-      "sma_short": 0.1417553809285164,
-      "sma_long": 0.1831332950294018,
-      "sma_long_slope": -0.04523501530907392,
+      "vol_short": 0.5595853166868914,
+      "vol_long": 0.7401669626283407,
+      "vol_percentile": 14.811463046757165,
+      "sma_short": 0.1417086413502693,
+      "sma_long": 0.18312161013484002,
+      "sma_long_slope": -0.04529593447822666,
       "trend": "down",
       "drawdown": {
-        "current": -0.956014326091631,
+        "current": -0.9570283919359643,
         "max": -0.9784933400321595,
         "peak_date": "2021-09-03",
         "days_since_peak": 1940
       },
-      "move_z": 0.1106195009048302,
+      "move_z": -0.6225348557815157,
       "level_percentile": null
     }
   ]
