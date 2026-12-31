@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-31T02:53:46.374219251Z",
+  "updated_at": "2026-12-31T08:25:42.845936593Z",
   "source": "Yahoo Finance",
   "assets": {
     "apple": {
@@ -9,7 +9,7 @@
     },
     "asml": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "bitcoin": {
@@ -29,7 +29,7 @@
     },
     "bnp": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "cardano": {
@@ -39,7 +39,7 @@
     },
     "copper": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "dbs": {
@@ -54,7 +54,7 @@
     },
     "eurostoxx50": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "eurusd": {
@@ -64,7 +64,7 @@
     },
     "gold": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "goldman": {
@@ -74,7 +74,7 @@
     },
     "ibex35": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "icbc": {
@@ -84,7 +84,7 @@
     },
     "ing": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "jpmorgan": {
@@ -119,7 +119,7 @@
     },
     "oil": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "samsung": {
@@ -129,7 +129,7 @@
     },
     "santander": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "sap": {
@@ -139,7 +139,7 @@
     },
     "silver": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "sp500": {
@@ -196,7 +196,7 @@
     },
     "ibex35": {
       "ok": true,
-      "last_date": "2026-12-29",
+      "last_date": "2026-12-31",
       "error": null
     },
     "nasdaq100": {
