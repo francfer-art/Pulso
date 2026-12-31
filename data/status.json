@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30T22:31:14.680600984Z",
+  "updated_at": "2026-12-31T02:53:46.374219251Z",
   "source": "Yahoo Finance",
   "assets": {
     "apple": {
@@ -14,7 +14,7 @@
     },
     "bitcoin": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "blackrock": {
@@ -24,7 +24,7 @@
     },
     "bnb": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "bnp": {
@@ -34,7 +34,7 @@
     },
     "cardano": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "copper": {
@@ -44,12 +44,12 @@
     },
     "dbs": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "ethereum": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "eurostoxx50": {
@@ -59,7 +59,7 @@
     },
     "eurusd": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "gold": {
@@ -79,7 +79,7 @@
     },
     "icbc": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "ing": {
@@ -149,12 +149,12 @@
     },
     "tencent": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "tsmc": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "ust_long": {
@@ -171,7 +171,7 @@
   "lab": {
     "bitcoin": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-31",
       "error": null
     },
     "cash_yield": {
@@ -186,7 +186,7 @@
     },
     "eurostoxx50": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-29",
       "error": null
     },
     "gold": {
@@ -196,7 +196,7 @@
     },
     "ibex35": {
       "ok": true,
-      "last_date": "2026-12-30",
+      "last_date": "2026-12-29",
       "error": null
     },
     "nasdaq100": {
