@@ -179,7 +179,7 @@
         "best_sharpe": 0.5884,
         "luck_threshold": 0.3794,
         "deflated_sharpe": 0.8585,
-        "pbo": 0.6173,
+        "pbo": 0.6174,
         "walk_forward_sharpe": 0.5407
       }
     },
@@ -268,9 +268,9 @@
       "overfitting": {
         "best": "50/250 crossover",
         "best_sharpe": 0.4593,
-        "luck_threshold": 0.3871,
-        "deflated_sharpe": 0.6192,
-        "pbo": 0.1642,
+        "luck_threshold": 0.3872,
+        "deflated_sharpe": 0.6191,
+        "pbo": 0.1644,
         "walk_forward_sharpe": 0.3901
       }
     },
@@ -359,8 +359,8 @@
       "overfitting": {
         "best": "50/300 crossover",
         "best_sharpe": 0.3071,
-        "luck_threshold": 0.3223,
-        "deflated_sharpe": 0.4745,
+        "luck_threshold": 0.3229,
+        "deflated_sharpe": 0.4735,
         "pbo": 0.5545,
         "walk_forward_sharpe": 0.0389
       }
@@ -450,10 +450,10 @@
       "overfitting": {
         "best": "50/250 crossover",
         "best_sharpe": 0.475,
-        "luck_threshold": 0.2075,
-        "deflated_sharpe": 0.8655,
-        "pbo": 0.8232,
-        "walk_forward_sharpe": 0.0006
+        "luck_threshold": 0.2076,
+        "deflated_sharpe": 0.8654,
+        "pbo": 0.8212,
+        "walk_forward_sharpe": -0.0192
       }
     },
     {
@@ -905,8 +905,8 @@
       "overfitting": {
         "best": "20/100 crossover",
         "best_sharpe": 0.2901,
-        "luck_threshold": 0.3328,
-        "deflated_sharpe": 0.4182,
+        "luck_threshold": 0.3335,
+        "deflated_sharpe": 0.417,
         "pbo": 0.196,
         "walk_forward_sharpe": 0.1664
       }
@@ -920,8 +920,8 @@
           "standing": null,
           "weight": null,
           "since": null,
-          "cagr": 0.5624,
-          "sharpe": 0.9789,
+          "cagr": 0.5626,
+          "sharpe": 0.979,
           "max_drawdown": -0.834,
           "ahead": null,
           "beats_random": null
@@ -932,9 +932,9 @@
           "weight": 0.0,
           "since": "2026-11-12",
           "cagr": 0.6171,
-          "sharpe": 1.1405,
+          "sharpe": 1.1403,
           "max_drawdown": -0.6433,
-          "ahead": 0.6255,
+          "ahead": 0.627,
           "beats_random": 0.97
         },
         {
@@ -943,9 +943,9 @@
           "weight": 0.0,
           "since": "2026-10-22",
           "cagr": 0.7635,
-          "sharpe": 1.3812,
+          "sharpe": 1.381,
           "max_drawdown": -0.6183,
-          "ahead": 0.843,
+          "ahead": 0.8425,
           "beats_random": 1.0
         },
         {
@@ -954,20 +954,20 @@
           "weight": 0.0,
           "since": "2026-10-28",
           "cagr": 0.5604,
-          "sharpe": 1.1108,
+          "sharpe": 1.1107,
           "max_drawdown": -0.7689,
-          "ahead": 0.488,
-          "beats_random": 0.959
+          "ahead": 0.492,
+          "beats_random": 0.96
         },
         {
           "name": "21-day momentum",
-          "standing": "entering",
+          "standing": "in",
           "weight": 1.0,
-          "since": null,
+          "since": "2026-12-31",
           "cagr": 0.6018,
-          "sharpe": 1.1886,
+          "sharpe": 1.1885,
           "max_drawdown": -0.6592,
-          "ahead": 0.5765,
+          "ahead": 0.5745,
           "beats_random": 0.995
         },
         {
@@ -978,7 +978,7 @@
           "cagr": 0.2226,
           "sharpe": 0.9631,
           "max_drawdown": -0.4358,
-          "ahead": 0.0345,
+          "ahead": 0.0365,
           "beats_random": null
         },
         {
@@ -995,11 +995,11 @@
       ],
       "overfitting": {
         "best": "40-day filter",
-        "best_sharpe": 1.4076,
-        "luck_threshold": 0.2604,
+        "best_sharpe": 1.4074,
+        "luck_threshold": 0.2603,
         "deflated_sharpe": 1.0,
-        "pbo": 0.3916,
-        "walk_forward_sharpe": 0.8613
+        "pbo": 0.3882,
+        "walk_forward_sharpe": 0.8611
       }
     }
   ],
